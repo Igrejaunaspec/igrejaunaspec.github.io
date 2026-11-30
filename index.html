@@ -5824,7 +5824,8 @@ function montarAbas(){
   }
 
   // Projeção: o "ProPresenter" da igreja (letras, imagens e vídeos no telão; iPad como controle). Página separada, mesmo login
-  if(perfil.admin || perfil.acesso_passador){
+  // escondido até o Aquila aprovar o visual (30/11/2026)
+  if(false && (perfil.admin || perfil.acesso_passador)){
     const b = document.createElement('button');
     b.textContent = 'Projeção';
     b.title = 'Projeção: letras, imagens e vídeos no telão, com o iPad como controle';
