@@ -5824,7 +5824,7 @@ function montarAbas(){
   }
 
   // Projeção: o "ProPresenter" da igreja (letras, imagens e vídeos no telão; iPad como controle). Página separada, mesmo login
-  if(perfil.admin || perfil.acesso_passador){
+  if(perfil.admin || perfil.acesso_projecao){
     const b = document.createElement('button');
     b.textContent = 'Projeção';
     b.title = 'Projeção: letras, imagens e vídeos no telão, com o iPad como controle';
@@ -10108,7 +10108,7 @@ function desenharPessoas(pessoas){
       <div class="pessoa2-grade">
         ${chk('acesso_sexta','Sexta')}${chk('acesso_sabado','Sábado')}${chk('acesso_agenda','Agenda')}${chk('acesso_agendamentos','Agendamentos')}${chk('acesso_calendario','Calendário')}
         ${chk('acesso_calendario_ver','Calendário (só ver)','Vê o calendário, mas não cria, edita nem apaga eventos')}${chk('acesso_escala','Escala')}${chk('acesso_youtube','YouTube')}${chk('acesso_homiletico','Homilético')}${chk('acesso_pastoral','Pastor (agenda)','Agenda Pastoral completa, com as anotações privadas')}
-        ${chk('acesso_pastoral_secretaria','Secretária (agenda)','Agenda Pastoral sem as anotações')}${chk('acesso_agenda_pessoal','Agenda pessoal','Agenda pessoal: só a própria pessoa e os administradores veem (administradores já têm a sua)')}${chk('acesso_medicos','Médicos em Missão','Painel do Médicos em Missão (inscrições com CPF, endereço e saúde)')}${chk('acesso_passador','Passador','Escolhe qual computador controla o passador de slides e a TV de retorno')}${chk('acesso_compras','Compras','Compras do Mercado Livre e notas fiscais')}${chk('acesso_comissao','Comissão','Controla a votação da Comissão de Nomeações e a tela da TV')}${chk('ver_homiletico_calendario','Pregações no Calendário','Mostra as pregações confirmadas no Calendário')}${chk('acesso_pontos','Pontos','Trabalho Educativo: pontos, calendário e banco de horas de todos os alunos (vale também para administrador: só vê quem estiver marcado)')}
+        ${chk('acesso_pastoral_secretaria','Secretária (agenda)','Agenda Pastoral sem as anotações')}${chk('acesso_agenda_pessoal','Agenda pessoal','Agenda pessoal: só a própria pessoa e os administradores veem (administradores já têm a sua)')}${chk('acesso_medicos','Médicos em Missão','Painel do Médicos em Missão (inscrições com CPF, endereço e saúde)')}${chk('acesso_passador','Passador','Escolhe qual computador controla o passador de slides e a TV de retorno')}${chk('acesso_projecao','Projeção','Projeção: letras, imagens e vídeos no telão e o iPad como controle')}${chk('acesso_compras','Compras','Compras do Mercado Livre e notas fiscais')}${chk('acesso_comissao','Comissão','Controla a votação da Comissão de Nomeações e a tela da TV')}${chk('ver_homiletico_calendario','Pregações no Calendário','Mostra as pregações confirmadas no Calendário')}${chk('acesso_pontos','Pontos','Trabalho Educativo: pontos, calendário e banco de horas de todos os alunos (vale também para administrador: só vê quem estiver marcado)')}
       </div>
       <div class="pessoa2-setores">
         <span>Vê na agenda:</span>
