@@ -4847,7 +4847,7 @@ function desenharLegendaETProximos(){
 // continuam os mesmos, e a barra do celular continua lendo deles.
 const GRUPOS_MENU = [
   ['Início', ['inicio', 'ajustes']],
-  ['Culto', ['sexta', 'sabado', 'homiletico', 'escala', 'teleprompter']],
+  ['Culto', ['sexta', 'sabado', 'homiletico', 'escala', 'teleprompter', 'projecao']],
   ['Agenda da igreja', ['calendario', 'agendamentos', 'pastoral', 'minhaagenda', 'agenda']],
   ['Comunidade', ['medicos', 'youtube', 'compras', 'passador', 'sorteio']],
   ['Acessos', ['pessoas', 'visualizadores', 'visitantes', 'votacao', 'compartilhar']],
@@ -4866,6 +4866,7 @@ const ICONES_MENU_SVG = {
   agenda:'<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/>',
   passador:'<rect x="7" y="2" width="10" height="20" rx="5"/><path d="M12 6v3M10 13h4"/>',
   teleprompter:'<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M7 8h10M7 12h6M12 16v4M8 20h8"/>',
+  projecao:'<rect x="2" y="3" width="20" height="13" rx="2"/><path d="M8 21h8M12 16v5M7 8h10M9 11.5h6"/>',
   sorteio:'<path d="M16 3h5v5"/><path d="M4 20 21 3"/><path d="M21 16v5h-5"/><path d="m15 15 6 6"/><path d="M4 4l5 5"/>',
   medicos:'<path d="M20.8 5.6a5 5 0 0 0-7.1 0L12 7.3l-1.7-1.7a5 5 0 1 0-7.1 7.1L12 21.5l8.8-8.8a5 5 0 0 0 0-7.1z"/><path d="M8 12h2l1-2 2 4 1-2h2"/>',
   youtube:'<rect x="2" y="5" width="20" height="14" rx="4"/><path d="m10 9 5 3-5 3z"/>',
@@ -5819,6 +5820,16 @@ function montarAbas(){
     b.title = 'Teleprompter: o celular controla o texto que rola no iPad';
     b.onclick = () => { location.href = '/teleprompter/'; };
     b.dataset.culto = 'teleprompter';
+    abas.appendChild(b);
+  }
+
+  // Projeção: o "ProPresenter" da igreja (letras, imagens e vídeos no telão; iPad como controle). Página separada, mesmo login
+  if(perfil.admin || perfil.acesso_passador){
+    const b = document.createElement('button');
+    b.textContent = 'Projeção';
+    b.title = 'Projeção: letras, imagens e vídeos no telão, com o iPad como controle';
+    b.onclick = () => { location.href = '/projecao/'; };
+    b.dataset.culto = 'projecao';
     abas.appendChild(b);
   }
 
@@ -10964,7 +10975,7 @@ async function iniciarDemo(){
   document.getElementById('meuEmail').textContent = 'Demonstração';
   montarAbas();
   // partes que abrem em página separada (com o banco de verdade) ficam de fora
-  const fora = { passador:'Passador', teleprompter:'Teleprompter', medicos:'Médicos em Missão' };
+  const fora = { passador:'Passador', teleprompter:'Teleprompter', projecao:'Projeção', medicos:'Médicos em Missão' };
   Object.keys(fora).forEach(c => document.querySelectorAll(`[data-culto="${c}"]`).forEach(b => {
     b.onclick = ev => { ev && ev.preventDefault && ev.preventDefault(); toast(fora[c] + ' abre numa página separada e não entra na demonstração.'); };
   }));

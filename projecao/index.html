@@ -1,0 +1,648 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<script>
+/* Mesma regra do app (sai depois de 1h30 sem uso), mas aqui só confere ao abrir a página:
+   durante o culto a página nunca recarrega sozinha, para o telão não apagar no meio. */
+(function(){
+  var LIMITE = 90 * 60 * 1000, CHAVE = 'roteiroEditor.sessao', ULT = 'roteiroEditor.ultimoUso';
+  var NUNCA_SAI = ['silvano.barbosa@adventistas.org'];
+  try{
+    var s = JSON.parse(localStorage.getItem(CHAVE) || 'null'), u = +localStorage.getItem(ULT) || 0;
+    var livre = s && s.email && NUNCA_SAI.indexOf(String(s.email).toLowerCase()) >= 0;
+    if(s && !livre && u && Date.now() - u > LIMITE) localStorage.removeItem(CHAVE);
+  }catch(e){}
+  var ultima = 0;
+  function marca(){ var t = Date.now(); if(t - ultima > 20000){ ultima = t; try{ localStorage.setItem(ULT, String(t)); }catch(e){} } }
+  window.marcarUso = marca;
+  ['pointerdown','keydown','touchstart','wheel'].forEach(function(ev){ window.addEventListener(ev, marca, { passive:true, capture:true }); });
+})();
+</script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Projeção – Igreja UNASP EC</title>
+<link rel="icon" href="/icon-192.png">
+<link rel="apple-touch-icon" href="/icon-180.png">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Montserrat:wght@600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<style>
+:root{color-scheme:dark;--bg:#121418;--p1:#1b1e24;--p2:#242831;--ln:#323744;--ink:#eef0f4;--mut:#9aa3b2;--azul:#1D3A5C;--azul2:#2f5c8f;--ouro:#E2A33B;--verm:#d64545}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 'Atkinson Hyperlegible',-apple-system,Segoe UI,Roboto,sans-serif;overflow-x:clip}
+.hidden{display:none!important}
+button,input,textarea,select{font:inherit;color:inherit}
+button{background:var(--p2);border:1px solid var(--ln);border-radius:8px;padding:8px 12px;min-height:40px;cursor:pointer}
+button:hover{border-color:#4a5163}button:disabled{opacity:.5}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--ouro);outline-offset:2px}
+.ouro{background:var(--ouro);border-color:var(--ouro);color:#1b1300;font-weight:700}
+.azul{background:var(--azul2);border-color:var(--azul2);font-weight:700}
+/* início e login */
+.centro{min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center}
+.centro h1{margin:0;font-size:28px}.centro p{color:var(--mut);max-width:460px;margin:0}
+.escolha{display:grid;gap:10px;width:100%;max-width:440px}
+.escolha button{display:flex;gap:12px;align-items:center;text-align:left;padding:14px;font-size:17px;font-weight:700}
+.escolha small{display:block;font-weight:400;color:var(--mut);font-size:13px}
+.campo{width:100%;max-width:400px;text-align:left}.campo label{font-size:13px;color:var(--mut)}
+.campo input{width:100%;background:var(--p1);border:1px solid var(--ln);border-radius:8px;padding:11px;font-size:16px}
+.erro{color:#ff8a8a;min-height:20px;font-size:14px}
+/* barra de cima */
+.top{display:flex;align-items:center;gap:8px;padding:8px 12px;background:var(--azul);flex-wrap:wrap}
+.top h1{font-size:17px;margin:0 auto 0 0}
+.top .cod{font-size:13px;color:#c9d6e6;display:flex;align-items:center;gap:6px}
+.top .cod b{font-size:17px;color:#fff;letter-spacing:.08em}
+.pt{width:9px;height:9px;border-radius:50%;background:#77808f;display:inline-block}.pt.on{background:#3ecf6e}
+/* mesa do operador */
+.mesa{display:grid;grid-template-columns:250px minmax(0,1fr) 340px;height:calc(100vh - 56px)}
+.col{border-right:1px solid var(--ln);overflow:auto;padding:12px}.col:last-child{border:0}
+h2{font-size:12px;color:var(--mut);margin:14px 0 6px;font-weight:700}h2:first-child{margin-top:0}
+.it{display:flex;align-items:center;gap:8px;padding:7px 9px;border-radius:8px;cursor:pointer;border:1px solid transparent}
+.it:hover{background:var(--p1)}.it.sel{background:var(--p2);border-color:var(--ln)}.it.vivo{border-color:var(--ouro)}
+.it .n{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.it small{color:var(--mut)}.it .x{min-height:28px;padding:2px 7px;font-size:13px;background:none;border:0;color:var(--mut)}
+.ico{width:22px;height:22px;border-radius:5px;flex:none;display:grid;place-items:center;font-size:10px;font-weight:700;background:var(--azul2)}
+.ico.m{background:#5b4a1d;color:var(--ouro)}
+.busca{width:100%;background:var(--p1);border:1px solid var(--ln);border-radius:8px;padding:8px 10px;margin-bottom:6px}
+.row{display:flex;gap:6px;flex-wrap:wrap}.row>button{flex:1}
+.grade{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px}
+.sl{background:var(--p1);border:2px solid var(--ln);border-radius:9px;overflow:hidden;cursor:pointer;padding:0;text-align:left;min-height:0}
+.sl.vivo{border-color:var(--ouro);box-shadow:0 0 0 3px #e2a33b33}
+.sl .cap{display:flex;gap:6px;align-items:center;padding:5px 8px;font-size:12px;font-weight:700}
+.sl .cap i{width:10px;height:10px;border-radius:3px}
+.tit{display:flex;align-items:center;gap:10px;margin-bottom:12px;flex-wrap:wrap}.tit h3{margin:0;font-size:20px;flex:1}
+.tela{position:relative;aspect-ratio:16/9;background:#000;overflow:hidden;container-type:inline-size;border-radius:4px}
+.tela .bg,.tela .bg>*{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.tela .tx{position:absolute;inset:6% 7%;display:grid;place-items:center;text-align:center;font:700 5.6cqw/1.22 Montserrat,sans-serif;color:#fff;text-shadow:0 .3cqw 1.2cqw #000c;white-space:pre-line}
+.tela .ld{position:absolute;inset:0;display:grid;place-items:center;font:700 4cqw Montserrat,sans-serif;color:#ffffffcc}
+.vivoTag{display:inline-flex;align-items:center;gap:6px;font-weight:700;font-size:12px;color:var(--ouro)}
+.vivoTag:before{content:"";width:8px;height:8px;border-radius:50%;background:var(--ouro)}
+.limpa{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px}
+.limpa button.on{background:var(--verm);border-color:var(--verm)}
+.midias{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.md{padding:0;border-radius:6px;overflow:hidden;aspect-ratio:16/9;position:relative;border:2px solid var(--ln);min-height:0}
+.md.on{border-color:var(--ouro)}.md>img,.md>video,.md>div{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.md span{position:absolute;left:0;right:0;bottom:0;font-size:11px;background:#000a;padding:2px 4px;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.md .del{position:absolute;top:2px;right:2px;width:22px;height:22px;min-height:0;padding:0;border-radius:50%;background:#000b;border:0;font-size:12px;display:none}
+.md:hover .del{display:block}
+.dica{color:var(--mut);font-size:13px}
+kbd{background:var(--p2);border:1px solid var(--ln);border-radius:4px;padding:0 5px;font-size:12px}
+dialog{background:var(--p1);color:var(--ink);border:1px solid var(--ln);border-radius:12px;width:min(640px,94vw);padding:18px}
+dialog::backdrop{background:#000a}dialog h3{margin:0 0 10px}
+dialog input,dialog textarea{width:100%;background:var(--bg);border:1px solid var(--ln);border-radius:8px;padding:10px;font-size:16px}
+dialog textarea{height:320px;margin-top:8px}
+.telaOp{display:flex;gap:10px;align-items:center;padding:10px;border:1px solid var(--ln);border-radius:8px;margin-bottom:8px;cursor:pointer}
+.telaOp.on{border-color:var(--ouro);background:#2e2614}
+.telaOp .mini{width:64px;aspect-ratio:16/9;background:#000;border:1px solid #555;border-radius:3px;display:grid;place-items:center;font-weight:700}
+#toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:#000e;padding:10px 16px;border-radius:999px;z-index:99;font-size:14px;pointer-events:none;max-width:92vw;text-align:center}
+/* iPad */
+.ipad{max-width:1100px;margin:0 auto;padding:16px;display:grid;grid-template-columns:1.4fr 1fr;gap:16px}
+.grandes{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.grandes button{min-height:90px;font-size:22px;font-weight:700}
+.lst button{display:block;width:100%;text-align:left;margin-bottom:6px;white-space:pre-line;font-size:15px}
+.lst button.vivo{border-color:var(--ouro);background:#2e2614}
+/* janela do telão */
+body.saida{background:#000;cursor:none}
+body.saida .tela{position:fixed;inset:0;aspect-ratio:auto;border-radius:0}
+#dica{position:fixed;inset:auto 0 24px 0;margin:auto;width:max-content;max-width:90vw;background:#1D3A5Cee;color:#fff;padding:12px 18px;border-radius:10px;font-size:16px;cursor:pointer}
+@media(max-width:1000px){.mesa{grid-template-columns:220px minmax(0,1fr)}.mesa .dir{grid-column:1/-1;order:-1;border-bottom:1px solid var(--ln)}}
+@media(max-width:700px){.mesa{display:flex;flex-direction:column;height:auto}.col{border-right:0;border-bottom:1px solid var(--ln)}.mesa .esq{order:2}.grade{grid-template-columns:1fr 1fr;gap:8px}.ipad{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+
+<section id="inicio" class="centro hidden">
+  <h1>Projeção</h1>
+  <p>O "ProPresenter" da igreja. No Mac fica o operador e o telão; o iPad pode ser o controle.</p>
+  <div class="escolha">
+    <button id="escMac"><span>🖥️</span><span>Este é o computador<small>Monta a lista do culto e mostra no telão</small></span></button>
+    <button id="escIpad"><span>📱</span><span>Este é o iPad (controle)<small>Passa os slides do computador. Precisa do código que aparece no computador.</small></span></button>
+  </div>
+  <div class="campo" id="campoCod"><label for="inCod">Código do computador (só para o iPad)</label><input id="inCod" inputmode="numeric" maxlength="6" placeholder="ex.: 4821"></div>
+  <div class="erro" id="erroInicio"></div>
+  <a href="/" style="color:var(--mut)">Voltar ao app</a>
+</section>
+
+<section id="login" class="centro hidden">
+  <h1>Projeção</h1>
+  <p>Entre com o mesmo e-mail e senha do app da igreja.</p>
+  <div class="campo"><label for="inEmail">E-mail</label><input id="inEmail" type="email" autocomplete="username"></div>
+  <div class="campo"><label for="inSenha">Senha</label><input id="inSenha" type="password" autocomplete="current-password"></div>
+  <div class="erro" id="erroLogin"></div>
+  <button id="btnEntrar" class="ouro" style="width:100%;max-width:400px">Entrar</button>
+  <button id="btnVoltarLogin" style="background:none;border:0;color:var(--mut)">Voltar</button>
+</section>
+
+<!-- COMPUTADOR (operador) -->
+<section id="mac" class="hidden">
+ <header class="top">
+  <h1>Projeção</h1>
+  <span class="cod">Código do iPad: <b id="codMac"></b> <span class="pt" id="ptIpad"></span><span id="txIpad">iPad desligado</span></span>
+  <button id="btnTelas">Telas</button>
+  <button id="btnApresentar" class="ouro">Apresentar</button>
+  <button id="btnTrocaMac" title="Trocar aparelho">⋯</button>
+ </header>
+ <div class="mesa">
+  <section class="col esq">
+   <h2>Lista do culto</h2><div id="lista"></div>
+   <h2>Biblioteca</h2>
+   <input class="busca" id="busca" placeholder="Buscar música" aria-label="Buscar música">
+   <div id="biblio"><p class="dica">Carregando músicas…</p></div>
+   <div class="row" style="margin-top:8px"><button id="nova">+ Nova música</button></div>
+  </section>
+  <section class="col">
+   <div class="tit"><h3 id="itTit"></h3><button id="editar">Editar letra</button></div>
+   <div class="grade" id="grade"></div>
+   <p class="dica" style="margin-top:16px">Teclado: <kbd>→</kbd> ou <kbd>espaço</kbd> próximo · <kbd>←</kbd> anterior · <kbd>T</kbd> limpar texto · <kbd>F</kbd> limpar fundo · <kbd>L</kbd> logo · <kbd>Esc</kbd> limpar tudo</p>
+  </section>
+  <section class="col dir">
+   <h2><span class="vivoTag">Ao vivo no telão</span></h2>
+   <div class="tela" id="saida"></div>
+   <div class="limpa">
+     <button id="bTx">Limpar texto</button><button id="bBg">Limpar fundo</button>
+     <button id="bLogo">Tela do logo</button><button id="bTudo">Limpar tudo</button>
+   </div>
+   <h2>Próximo</h2><div class="tela" id="prox"></div>
+   <h2>Mídias (clique para usar de fundo)</h2>
+   <div class="midias" id="midias"></div>
+   <div class="row" style="margin-top:8px">
+    <input type="file" id="arq" accept="image/*,video/*" multiple hidden>
+    <button id="btnArq">+ Imagem ou vídeo</button>
+   </div>
+   <p class="dica">Shift + clique numa mídia coloca ela na lista do culto. As mídias ficam guardadas só neste computador.</p>
+  </section>
+ </div>
+</section>
+
+<!-- iPad (controle) -->
+<section id="ipad" class="hidden">
+ <header class="top">
+  <h1>Projeção · controle</h1>
+  <span class="cod"><span class="pt" id="ptMac"></span><span id="txMac">Procurando o computador…</span></span>
+  <button id="btnTrocaIpad">Trocar aparelho</button>
+ </header>
+ <div class="ipad">
+  <div>
+   <h2><span class="vivoTag">Ao vivo</span></h2><div class="tela" id="ipSaida"></div>
+   <div class="grandes"><button id="ipAnt">← Anterior</button><button id="ipProx" class="azul">Próximo →</button></div>
+   <div class="limpa"><button id="ipTx">Limpar texto</button><button id="ipLogo">Tela do logo</button><button id="ipBg">Limpar fundo</button><button id="ipTudo">Limpar tudo</button></div>
+  </div>
+  <div><h2 id="ipTit">Slides</h2><div class="lst" id="ipLst"></div><h2>Lista do culto</h2><div id="ipLista"></div></div>
+ </div>
+</section>
+
+<!-- janela do telão -->
+<div id="telaSaida" class="tela hidden"></div>
+<div id="dica" class="hidden">Clique aqui para deixar o telão em tela cheia</div>
+
+<dialog id="dlgMus"><form method="dialog" id="fm">
+ <h3 id="fmTit">Nova música</h3>
+ <input id="fNome" placeholder="Nome da música" required>
+ <textarea id="fTx" placeholder="Cole a letra. Linha em branco = novo slide.&#10;Escreva [Refrão], [Estrofe 2], [Ponte] antes de cada parte.&#10;Para repetir o refrão, escreva só [Refrão] de novo, sem letra embaixo."></textarea>
+ <div class="erro" id="fErro"></div>
+ <div class="row"><button type="button" id="fApagar" style="flex:0 0 auto;color:#ff8a8a">Apagar música</button><button type="button" id="fCan">Cancelar</button><button class="azul" id="fSalvar">Salvar</button></div>
+</form></dialog>
+
+<dialog id="dlgTelas">
+ <h3>Em qual tela fica o telão?</h3>
+ <p class="dica" id="telasInfo">Clique em "Procurar telas". O Chrome vai pedir permissão uma vez: clique em Permitir.</p>
+ <div id="telasLista"></div>
+ <div class="row" style="margin-top:10px"><button id="btnProcurar">Procurar telas</button><button id="btnFechaTelas" class="azul">Pronto</button></div>
+</dialog>
+
+<div id="toast" class="hidden"></div>
+
+<script>
+{
+const SUPABASE_URL = "https://sxzvdnwytbdhycwzbxji.supabase.co";
+const SUPABASE_KEY = "sb_publishable_6rOzgGXVgobnNb-sy4rx9A_SGjR3v0r";
+const CHAVE_SESSAO = "roteiroEditor.sessao";
+const $ = id => document.getElementById(id);
+const ler = (k, d) => { try{ const v = localStorage.getItem("pj_"+k); return v == null ? d : JSON.parse(v); }catch(e){ return d; } };
+const guardar = (k, v) => { try{ localStorage.setItem("pj_"+k, JSON.stringify(v)); }catch(e){} };
+const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let tmrToast = 0;
+function toast(t){ const e = $("toast"); e.textContent = t; e.classList.remove("hidden"); clearTimeout(tmrToast); tmrToast = setTimeout(() => e.classList.add("hidden"), 3500); }
+
+/* ---------- cores das partes (como no ProPresenter) ---------- */
+const COR = {Estrofe:'#2f6fd6', 'Refrão':'#d64545', Coro:'#d64545', Ponte:'#8a4fd1', Final:'#2a9d8f', Intro:'#6b7280', 'Mídia':'#b8862b'};
+const cor = g => COR[String(g||'').replace(/\s*\d+$/, '')] || '#6b7280';
+
+/* letra -> slides. Linha em branco separa slides; [Parte] muda a parte; [Parte] sozinha repete a parte */
+function slidesDaLetra(txt){
+  const out = [], partes = {}; let grupo = 'Estrofe 1';
+  for(const bl of String(txt||'').replace(/\r/g,'').split(/\n\s*\n/)){
+    let linhas = bl.split('\n').map(l => l.trim()).filter(Boolean);
+    const m = linhas[0] && linhas[0].match(/^\[(.+)\]$/);
+    if(m){
+      grupo = m[1].trim(); linhas = linhas.slice(1);
+      if(!linhas.length){ (partes[grupo]||[]).forEach(t => out.push({g:grupo, t})); continue; }
+      partes[grupo] = [];
+    }
+    if(!linhas.length) continue;
+    const t = linhas.join('\n');
+    (partes[grupo] = partes[grupo] || []).push(t); out.push({g:grupo, t});
+  }
+  return out;
+}
+
+/* ---------- fundos ---------- */
+const FUNDOS = [
+  {id:'c-azul', nome:'Azul', tipo:'cor', v:'radial-gradient(120% 90% at 30% 20%,#2f5c8f,#0c1a2c 70%)'},
+  {id:'c-ouro', nome:'Dourado', tipo:'cor', v:'radial-gradient(100% 80% at 70% 30%,#c9912f,#2b1a05 75%)'},
+  {id:'c-verde', nome:'Verde', tipo:'cor', v:'linear-gradient(160deg,#21483f,#0b1714)'},
+  {id:'c-roxo', nome:'Roxo', tipo:'cor', v:'radial-gradient(110% 90% at 50% 10%,#5b3d7a,#120b1a 70%)'},
+  {id:'c-cinza', nome:'Grafite', tipo:'cor', v:'linear-gradient(160deg,#3a3f48,#121418)'},
+  {id:'c-preto', nome:'Preto', tipo:'cor', v:'#000'}
+];
+function bgHTML(m){
+  if(!m) return '';
+  if(m.tipo === 'cor') return `<div style="background:${m.v}"></div>`;
+  if(m.tipo === 'video') return `<video src="${esc(m.v)}" autoplay muted loop playsinline></video>`;
+  return `<img src="${esc(m.v)}" alt="">`;
+}
+// pinta uma tela (camada do fundo só muda quando o fundo muda, para o vídeo não reiniciar)
+function pintaTela(el, q){
+  let bg = el.querySelector(':scope>.bg'), tx = el.querySelector(':scope>.tx'), ld = el.querySelector(':scope>.ld');
+  if(!bg){ el.innerHTML = '<div class="bg"></div><div class="tx"></div><div class="ld hidden">Igreja UNASP EC</div>'; bg = el.firstChild; tx = bg.nextSibling; ld = tx.nextSibling; }
+  const chave = q.logo || q.semFundo || !q.bg ? '' : (q.bg.tipo + '|' + q.bg.v);
+  if(bg.dataset.k !== chave){ bg.dataset.k = chave; bg.innerHTML = chave ? bgHTML(q.bg) : ''; }
+  const t = q.logo || q.semTexto ? '' : (q.txt || '');
+  if(tx.textContent !== t) tx.textContent = t;
+  ld.classList.toggle('hidden', !q.logo);
+}
+
+/* ---------- login (mesmo do app) ---------- */
+let sessao = null;
+function guardarSessao(d){
+  sessao = { access_token:d.access_token, refresh_token:d.refresh_token, expira_em:Date.now() + (d.expires_in||3600)*1000 - 60000, email: d.user ? d.user.email : (sessao && sessao.email) };
+  try{ localStorage.setItem(CHAVE_SESSAO, JSON.stringify(sessao)); }catch(e){}
+}
+async function token(){
+  if(!sessao) throw new Error('sem sessão');
+  if(Date.now() >= sessao.expira_em){
+    const r = await fetch(SUPABASE_URL + '/auth/v1/token?grant_type=refresh_token', {method:'POST', headers:{'Content-Type':'application/json', apikey:SUPABASE_KEY}, body:JSON.stringify({refresh_token:sessao.refresh_token})});
+    if(!r.ok){ try{ localStorage.removeItem(CHAVE_SESSAO); }catch(e){} sessao = null; throw new Error('Sua sessão expirou. Entre de novo.'); }
+    guardarSessao(await r.json());
+  }
+  return sessao.access_token;
+}
+async function temLogin(){
+  try{ sessao = JSON.parse(localStorage.getItem(CHAVE_SESSAO) || 'null'); }catch(e){ sessao = null; }
+  if(sessao){ try{ await token(); return true; }catch(e){} }
+  return false;
+}
+async function api(caminho, opc = {}){
+  const h = {'Content-Type':'application/json', apikey:SUPABASE_KEY, Authorization:'Bearer ' + await token()};
+  if(opc.method && opc.method !== 'GET') h.Prefer = 'return=representation';
+  const r = await fetch(SUPABASE_URL + '/rest/v1/' + caminho, Object.assign({}, opc, {headers:h}));
+  const d = r.status === 204 ? null : await r.json().catch(() => null);
+  if(!r.ok) throw new Error((d && (d.message || d.hint)) || 'Erro ao falar com o banco');
+  return d;
+}
+
+/* ---------- sala (Supabase Realtime, igual ao teleprompter: nada é gravado no banco) ---------- */
+function criarSala(codigo){
+  const cli = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {auth:{persistSession:false, autoRefreshToken:false}});
+  const meuId = Math.random().toString(36).slice(2, 10), nome = 'projecao-' + codigo;
+  let ch = null, on = false, minhaPres = null, tPres = 0;
+  const ouvintes = {}, outros = {}, peersCbs = [], conexCbs = [];
+  function avisaPeers(){
+    const agora = Date.now(), peers = [];
+    Object.keys(outros).forEach(k => { if(agora - outros[k].em > 6000){ delete outros[k]; return; } peers.push(outros[k].p); });
+    peersCbs.forEach(f => { try{ f(peers); }catch(e){} });
+  }
+  function enviaPres(){ if(!ch || !minhaPres || !on) return; tPres = Date.now(); ch.send({type:'broadcast', event:'__pres', payload:Object.assign({__id:meuId}, minhaPres)}).catch(() => {}); }
+  function liga(){
+    const meu = ch = cli.channel(nome, {config:{broadcast:{self:false, ack:false}}});
+    ch.on('broadcast', {event:'*'}, m => {
+      if(m.event === '__pres'){ const p = m.payload || {}; if(p.__id && p.__id !== meuId){ const novo = !outros[p.__id]; outros[p.__id] = {p, em:Date.now()}; avisaPeers(); if(novo) enviaPres(); } return; }
+      (ouvintes[m.event] || []).forEach(f => { try{ f(m.payload); }catch(e){} });
+    });
+    ch.subscribe(status => {
+      if(meu !== ch) return;
+      on = status === 'SUBSCRIBED';
+      conexCbs.forEach(f => { try{ f(on); }catch(e){} });
+      if(on) enviaPres();
+      if(status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED'){
+        const velho = ch; ch = null;
+        setTimeout(() => { try{ cli.removeChannel(velho); }catch(e){} liga(); }, 3000);
+      }
+    });
+  }
+  setInterval(() => { if(Date.now() - tPres > 1000) enviaPres(); avisaPeers(); }, 1000);
+  liga();
+  return {
+    presenca(o){ minhaPres = o; enviaPres(); },
+    on(t, f){ (ouvintes[t] = ouvintes[t] || []).push(f); },
+    emit(t, d){ if(ch && on) ch.send({type:'broadcast', event:t, payload:d}).catch(() => {}); },
+    onPeers(f){ peersCbs.push(f); },
+    onConexao(f){ conexCbs.push(f); }
+  };
+}
+
+/* ---------- canal local entre o operador e a janela do telão (mesmo computador) ---------- */
+let bc = null; try{ bc = new BroadcastChannel('projecao-telao'); }catch(e){}
+
+/* =========================================================
+   JANELA DO TELÃO
+   ========================================================= */
+function iniciarSaida(){
+  document.body.classList.add('saida');
+  document.title = 'Telão – Projeção';
+  const el = $('telaSaida'); el.classList.remove('hidden');
+  pintaTela(el, {logo:true});
+  if(bc){ bc.onmessage = e => { if(e.data && e.data.tela) pintaTela(el, e.data.tela); if(e.data && e.data.fechar) window.close(); }; bc.postMessage({pedir:1}); }
+  const dica = $('dica');
+  const cheia = () => document.documentElement.requestFullscreen && document.documentElement.requestFullscreen().catch(() => {});
+  const confere = () => dica.classList.toggle('hidden', !!document.fullscreenElement);
+  document.addEventListener('fullscreenchange', confere);
+  cheia(); setTimeout(confere, 400);
+  dica.onclick = cheia; document.addEventListener('dblclick', cheia);
+}
+
+/* =========================================================
+   COMPUTADOR (operador)
+   ========================================================= */
+const S = { songs:[], midias:[], lista:ler('lista', []), sel:0,
+  vivo:{i:-1, s:-1, semTexto:false, semFundo:false, logo:true, fundo:ler('fundo', 'c-azul')} };
+let room = null, janelaTelao = null;
+
+const song = id => S.songs.find(x => x.id === id);
+const midia = id => FUNDOS.find(x => x.id === id) || S.midias.find(x => x.id === id);
+const valido = it => it && (it.k === 's' ? !!song(it.id) : !!midia(it.id));
+const nomeIt = it => it.k === 's' ? (song(it.id) || {}).nome : ((midia(it.id) || {}).nome);
+const cacheSl = new Map();
+function slides(it){
+  if(!valido(it)) return [];
+  if(it.k === 'm') return [{g:'Mídia', t:'', m:it.id}];
+  const s = song(it.id), k = s.id + '|' + s.letra;
+  if(!cacheSl.has(k)) cacheSl.set(k, slidesDaLetra(s.letra));
+  return cacheSl.get(k);
+}
+function atual(){ const v = S.vivo; return slides(S.lista[v.i])[v.s]; }
+function proximo(){ const v = S.vivo; let i = v.i, s = v.s + 1; if(i < 0){ i = 0; s = 0; }
+  while(i < S.lista.length){ if(s < slides(S.lista[i]).length) return {i, s}; i++; s = 0; } return null; }
+function anterior(){ const v = S.vivo; let i = v.i, s = v.s - 1;
+  while(i >= 0){ if(s >= 0 && s < slides(S.lista[i]).length) return {i, s}; i--; if(i >= 0) s = slides(S.lista[i]).length - 1; } return null; }
+function ir(i, s){ if(!slides(S.lista[i])[s]) return; Object.assign(S.vivo, {i, s, semTexto:false, logo:false}); S.sel = i; pinta(); }
+const avanca = () => { const p = proximo(); if(p) ir(p.i, p.s); };
+const volta = () => { const p = anterior(); if(p) ir(p.i, p.s); };
+function alterna(k){ S.vivo[k] = !S.vivo[k]; pinta(); }
+function limparTudo(){ Object.assign(S.vivo, {semTexto:true, semFundo:true, logo:false}); pinta(); }
+
+function telaVivo(){
+  const v = S.vivo, sl = atual();
+  return {txt: sl ? sl.t : '', bg: midia(sl && sl.m ? sl.m : v.fundo) || null, semTexto:v.semTexto, semFundo:v.semFundo, logo:v.logo};
+}
+
+let ultimoEstado = '';
+function pinta(){
+  const v = S.vivo, q = telaVivo();
+  pintaTela($('saida'), q);
+  if(bc) bc.postMessage({tela:q});
+  const p = proximo(), ps = p && slides(S.lista[p.i])[p.s];
+  pintaTela($('prox'), ps ? {txt:ps.t, bg:midia(ps.m || v.fundo)} : {logo:false, txt:'Fim da lista'});
+  $('bTx').classList.toggle('on', v.semTexto); $('bBg').classList.toggle('on', v.semFundo); $('bLogo').classList.toggle('on', v.logo);
+  $('lista').innerHTML = S.lista.map((it, k) => `<div class="it ${k===S.sel?'sel':''} ${k===v.i?'vivo':''}" data-i="${k}"><span class="ico ${it.k==='m'?'m':''}">${it.k==='m'?'IMG':'♪'}</span><span class="n">${esc(nomeIt(it) || '(apagada)')}</span><button class="x" data-up="${k}" title="Subir">↑</button><button class="x" data-rm="${k}" title="Tirar da lista">✕</button></div>`).join('') || '<p class="dica">Lista vazia. Clique numa música da biblioteca.</p>';
+  const q2 = $('busca').value.toLowerCase();
+  $('biblio').innerHTML = S.songs.filter(s => s.nome.toLowerCase().includes(q2)).map(s => `<div class="it" data-add="${s.id}" title="Pôr na lista do culto"><span class="ico">♪</span><span class="n">${esc(s.nome)}</span><small>+ lista</small></div>`).join('') || '<p class="dica">Nenhuma música.</p>';
+  const it = S.lista[S.sel];
+  $('itTit').textContent = it ? (nomeIt(it) || '') : 'Escolha um item da lista';
+  $('editar').classList.toggle('hidden', !it || it.k !== 's' || !song(it.id));
+  $('grade').innerHTML = slides(it).map((x, k) => `<button class="sl ${S.sel===v.i && k===v.s ? 'vivo' : ''}" data-s="${k}"><div class="cap"><i style="background:${cor(x.g)}"></i>${esc(x.g)}</div><div class="tela" data-t="${k}"></div></button>`).join('');
+  $('grade').querySelectorAll('[data-t]').forEach(el => { const x = slides(it)[+el.dataset.t]; pintaTela(el, {txt:x.t, bg:midia(x.m || v.fundo)}); });
+  $('midias').innerHTML = FUNDOS.concat(S.midias).map(m => `<button class="md ${m.id===v.fundo?'on':''}" data-m="${m.id}" title="${esc(m.nome)}">${bgHTML(m)}<span>${esc(m.nome)}</span>${m.tipo==='cor'?'':`<span class="del" data-del="${m.id}" title="Apagar">✕</span>`}</button>`).join('');
+  guardar('lista', S.lista); guardar('fundo', v.fundo);
+  // manda o estado para o iPad (só o que mudou)
+  const cur = S.lista[v.i];
+  const est = {lista:S.lista.map(x => ({n:nomeIt(x) || '', m:x.k === 'm'})), i:v.i, s:v.s, nome:cur ? nomeIt(cur) : '',
+    sl:slides(cur).map(x => ({g:x.g, t:x.t})), q:{txt:q.txt, bg:q.bg && q.bg.tipo === 'cor' ? q.bg : {tipo:'cor', v:'#0c1a2c'}, semTexto:v.semTexto, semFundo:v.semFundo, logo:v.logo}};
+  const j = JSON.stringify(est);
+  if(room && j !== ultimoEstado){ ultimoEstado = j; room.emit('estado', est); }
+}
+
+/* músicas no banco */
+async function carregarMusicas(){
+  try{ S.songs = await api('projecao_musicas?select=id,nome,letra&order=nome'); }
+  catch(e){ $('biblio').innerHTML = `<p class="erro">${esc(e.message)}</p>`; return; }
+  pinta();
+}
+let editId = null;
+function abreEditor(s){
+  editId = s ? s.id : null;
+  $('fmTit').textContent = s ? 'Editar música' : 'Nova música';
+  $('fNome').value = s ? s.nome : ''; $('fTx').value = s ? s.letra : ''; $('fErro').textContent = '';
+  $('fApagar').classList.toggle('hidden', !s);
+  $('dlgMus').showModal(); $('fNome').focus();
+}
+async function salvarMusica(ev){
+  ev.preventDefault();
+  const nome = $('fNome').value.trim(), letra = $('fTx').value;
+  if(!nome){ $('fErro').textContent = 'Escreva o nome da música.'; return; }
+  $('fSalvar').disabled = true;
+  try{
+    if(editId){
+      const [s] = await api('projecao_musicas?id=eq.' + editId, {method:'PATCH', body:JSON.stringify({nome, letra, atualizado_em:new Date().toISOString()})});
+      Object.assign(song(editId), s);
+    }else{
+      const [s] = await api('projecao_musicas', {method:'POST', body:JSON.stringify({nome, letra})});
+      S.songs.push(s); S.songs.sort((a, b) => a.nome.localeCompare(b.nome)); S.lista.push({k:'s', id:s.id}); S.sel = S.lista.length - 1;
+    }
+    $('dlgMus').close(); pinta();
+  }catch(e){ $('fErro').textContent = e.message; }
+  $('fSalvar').disabled = false;
+}
+async function apagarMusica(){
+  if(!editId || !confirm('Apagar esta música da biblioteca?')) return;
+  try{ await api('projecao_musicas?id=eq.' + editId, {method:'DELETE'}); S.songs = S.songs.filter(s => s.id !== editId);
+    S.lista = S.lista.filter(x => !(x.k === 's' && x.id === editId)); S.vivo.i = -1; S.vivo.s = -1; S.sel = 0; $('dlgMus').close(); pinta(); }
+  catch(e){ $('fErro').textContent = e.message; }
+}
+
+/* mídias guardadas neste computador (IndexedDB) */
+function bancoLocal(){ return new Promise((ok, erro) => { const r = indexedDB.open('projecao', 1);
+  r.onupgradeneeded = () => r.result.createObjectStore('midias', {keyPath:'id'}); r.onsuccess = () => ok(r.result); r.onerror = () => erro(r.error); }); }
+async function midiasCarregar(){
+  try{ const db = await bancoLocal(); const tx = db.transaction('midias').objectStore('midias').getAll();
+    tx.onsuccess = () => { S.midias = tx.result.map(m => ({id:m.id, nome:m.nome, tipo:m.tipo, v:URL.createObjectURL(m.blob)})); pinta(); }; }
+  catch(e){ toast('Não consegui abrir as mídias deste computador.'); }
+}
+async function midiasAdicionar(files){
+  const db = await bancoLocal();
+  for(const f of files){
+    const m = {id:'m' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), nome:f.name.replace(/\.[^.]+$/, ''), tipo:f.type.startsWith('video') ? 'video' : 'img', blob:f};
+    await new Promise(ok => { const t = db.transaction('midias', 'readwrite'); t.objectStore('midias').put(m); t.oncomplete = ok; t.onerror = ok; });
+    S.midias.push({id:m.id, nome:m.nome, tipo:m.tipo, v:URL.createObjectURL(f)});
+  }
+  pinta();
+}
+async function midiaApagar(id){
+  if(!confirm('Apagar esta mídia deste computador?')) return;
+  const db = await bancoLocal(); db.transaction('midias', 'readwrite').objectStore('midias').delete(id);
+  S.midias = S.midias.filter(m => m.id !== id); S.lista = S.lista.filter(x => !(x.k === 'm' && x.id === id));
+  if(S.vivo.fundo === id) S.vivo.fundo = 'c-azul'; S.vivo.i = Math.min(S.vivo.i, S.lista.length - 1); pinta();
+}
+
+/* telas do computador: escolher em qual fica o telão (igual ao ProPresenter) */
+const temApiTelas = 'getScreenDetails' in window;
+async function procurarTelas(){
+  if(!temApiTelas){ $('telasInfo').textContent = 'Este navegador não deixa escolher a tela. Use o Google Chrome no Mac. Enquanto isso, o telão abre numa janela: arraste para a tela do telão e dê dois cliques nela.'; return null; }
+  try{ return await window.getScreenDetails(); }
+  catch(e){ $('telasInfo').textContent = 'O Chrome não deixou ver as telas. Clique no cadeado ao lado do endereço, ligue "Gerenciamento de janelas" e tente de novo.'; return null; }
+}
+function chaveTela(s){ return s.label + '|' + s.width + 'x' + s.height; }
+async function mostrarTelas(){
+  const d = await procurarTelas(); if(!d) return;
+  const escolhida = ler('tela', null);
+  $('telasInfo').textContent = d.screens.length > 1 ? 'Clique na tela onde o telão está ligado.' : 'Só achei uma tela. Confira se o cabo do telão está ligado e clique em "Procurar telas" de novo.';
+  $('telasLista').innerHTML = d.screens.map((s, k) => `<div class="telaOp ${escolhida === chaveTela(s) || (!escolhida && !s.isPrimary) ? 'on' : ''}" data-k="${k}"><div class="mini">${k + 1}</div><div><b>${esc(s.label || 'Tela ' + (k + 1))}</b><br><small class="dica">${s.width} × ${s.height}${s.isPrimary ? ' · tela principal (operador)' : ''}</small></div></div>`).join('');
+  $('telasLista').onclick = e => { const o = e.target.closest('[data-k]'); if(!o) return; guardar('tela', chaveTela(d.screens[+o.dataset.k]));
+    $('telasLista').querySelectorAll('.telaOp').forEach(x => x.classList.toggle('on', x === o)); toast('Telão: ' + (d.screens[+o.dataset.k].label || 'tela ' + (+o.dataset.k + 1))); };
+}
+async function apresentar(){
+  if(janelaTelao && !janelaTelao.closed){ if(bc) bc.postMessage({fechar:1}); try{ janelaTelao.close(); }catch(e){} janelaTelao = null; atualizaBotao(); return; }
+  let pos = 'popup,width=960,height=540';
+  if(temApiTelas){
+    try{
+      const d = await window.getScreenDetails(), escolhida = ler('tela', null);
+      const s = d.screens.find(x => chaveTela(x) === escolhida) || d.screens.find(x => !x.isPrimary) || d.currentScreen;
+      pos = `popup,fullscreen,left=${s.availLeft},top=${s.availTop},width=${s.availWidth},height=${s.availHeight}`;
+      if(d.screens.length < 2) toast('Só achei uma tela. O telão vai abrir numa janela aqui mesmo.');
+    }catch(e){}
+  }
+  janelaTelao = window.open(location.pathname + '?telao=1', 'projecaoTelao', pos);
+  if(!janelaTelao){ toast('O Chrome bloqueou a janela. Clique no ícone de janela bloqueada no endereço e permita.'); return; }
+  atualizaBotao();
+}
+function atualizaBotao(){ const on = janelaTelao && !janelaTelao.closed; $('btnApresentar').textContent = on ? 'Parar apresentação' : 'Apresentar'; $('btnApresentar').classList.toggle('ouro', !on); }
+setInterval(atualizaBotao, 1500);
+
+function iniciarMac(){
+  let cod = ler('codigo', null); if(!cod){ cod = String(Math.floor(1000 + Math.random() * 9000)); guardar('codigo', cod); }
+  $('codMac').textContent = cod;
+  S.lista = S.lista.filter(x => x && x.k && x.id);
+  if(bc) bc.onmessage = e => { if(e.data && e.data.pedir) bc.postMessage({tela:telaVivo()}); };
+  if(window.supabase){
+    room = criarSala(cod); room.presenca({papel:'mac'});
+    room.onPeers(p => { const n = p.filter(x => x.papel === 'ipad').length; $('ptIpad').classList.toggle('on', n > 0); $('txIpad').textContent = n ? 'iPad ligado' : 'iPad desligado'; if(n) { ultimoEstado = ''; pinta(); } });
+    room.on('pedir', () => { ultimoEstado = ''; pinta(); });
+    room.on('cmd', c => {
+      if(!c) return;
+      if(window.marcarUso) window.marcarUso();
+      if(c.c === 'prox') avanca(); else if(c.c === 'ant') volta();
+      else if(c.c === 'ir') ir(+c.i, +c.s || 0);
+      else if(c.c === 'semTexto' || c.c === 'semFundo' || c.c === 'logo') alterna(c.c);
+      else if(c.c === 'tudo') limparTudo();
+    });
+  }
+  // cliques
+  $('lista').onclick = e => {
+    const up = e.target.dataset.up, rm = e.target.dataset.rm, v = S.vivo;
+    if(up != null){ const k = +up; if(k > 0){ [S.lista[k-1], S.lista[k]] = [S.lista[k], S.lista[k-1]]; if(v.i === k) v.i--; else if(v.i === k-1) v.i++; if(S.sel === k) S.sel--; } return pinta(); }
+    if(rm != null){ const k = +rm; S.lista.splice(k, 1); if(v.i === k){ v.i = -1; v.s = -1; } else if(v.i > k) v.i--; S.sel = Math.max(0, Math.min(S.sel, S.lista.length - 1)); return pinta(); }
+    const d = e.target.closest('[data-i]'); if(d){ S.sel = +d.dataset.i; pinta(); }
+  };
+  $('biblio').onclick = e => { const d = e.target.closest('[data-add]'); if(d){ S.lista.push({k:'s', id:d.dataset.add}); S.sel = S.lista.length - 1; pinta(); } };
+  $('busca').oninput = pinta;
+  $('grade').onclick = e => { const d = e.target.closest('[data-s]'); if(d) ir(S.sel, +d.dataset.s); };
+  $('midias').onclick = e => {
+    const del = e.target.closest('[data-del]'); if(del){ e.stopPropagation(); return midiaApagar(del.dataset.del); }
+    const d = e.target.closest('[data-m]'); if(!d) return;
+    if(e.shiftKey){ S.lista.push({k:'m', id:d.dataset.m}); S.sel = S.lista.length - 1; }
+    else { S.vivo.fundo = d.dataset.m; S.vivo.semFundo = false; }
+    pinta();
+  };
+  $('btnArq').onclick = () => $('arq').click();
+  $('arq').onchange = () => { midiasAdicionar([...$('arq').files]); $('arq').value = ''; };
+  $('bTx').onclick = () => alterna('semTexto'); $('bBg').onclick = () => alterna('semFundo'); $('bLogo').onclick = () => alterna('logo'); $('bTudo').onclick = limparTudo;
+  $('nova').onclick = () => abreEditor(null);
+  $('editar').onclick = () => abreEditor(song(S.lista[S.sel].id));
+  $('fm').onsubmit = salvarMusica; $('fCan').onclick = () => $('dlgMus').close(); $('fApagar').onclick = apagarMusica;
+  $('btnTelas').onclick = () => { $('dlgTelas').showModal(); if(temApiTelas) mostrarTelas(); else procurarTelas(); };
+  $('btnProcurar').onclick = mostrarTelas; $('btnFechaTelas').onclick = () => $('dlgTelas').close();
+  $('btnApresentar').onclick = apresentar;
+  document.addEventListener('keydown', e => {
+    if(e.target.matches('input,textarea') || document.querySelector('dialog[open]')) return;
+    const k = e.key.toLowerCase();
+    if(k === 'arrowright' || k === ' ' || k === 'pagedown'){ e.preventDefault(); avanca(); }
+    else if(k === 'arrowleft' || k === 'pageup'){ e.preventDefault(); volta(); }
+    else if(k === 't') alterna('semTexto'); else if(k === 'f') alterna('semFundo'); else if(k === 'l') alterna('logo'); else if(k === 'escape') limparTudo();
+  });
+  addEventListener('beforeunload', () => { if(bc) bc.postMessage({tela:{logo:true}}); });
+  pinta(); carregarMusicas(); midiasCarregar();
+}
+
+/* =========================================================
+   iPad (controle)
+   ========================================================= */
+function iniciarIpad(cod){
+  if(!window.supabase){ $('txMac').textContent = 'Sem internet'; return; }
+  room = criarSala(cod); room.presenca({papel:'ipad'});
+  const cmd = (c, x) => room.emit('cmd', Object.assign({c}, x || {}));
+  let est = null;
+  room.onPeers(p => { const n = p.some(x => x.papel === 'mac'); $('ptMac').classList.toggle('on', n); $('txMac').textContent = n ? 'Ligado ao computador ' + cod : 'Procurando o computador ' + cod + '…'; if(n && !est) room.emit('pedir', {}); });
+  room.onConexao(on => { if(on) room.emit('pedir', {}); });
+  room.on('estado', e => {
+    est = e; pintaTela($('ipSaida'), e.q);
+    $('ipTit').textContent = e.nome || 'Slides';
+    $('ipLst').innerHTML = (e.sl || []).map((x, k) => `<button data-s="${k}" class="${k === e.s ? 'vivo' : ''}"><b style="color:${cor(x.g)}">${esc(x.g)}</b>\n${esc(x.t || '(mídia)')}</button>`).join('');
+    $('ipLista').innerHTML = (e.lista || []).map((x, k) => `<div class="it ${k === e.i ? 'vivo' : ''}" data-i="${k}"><span class="ico ${x.m ? 'm' : ''}">${x.m ? 'IMG' : '♪'}</span><span class="n">${esc(x.n)}</span></div>`).join('');
+    const vivo = $('ipLst').querySelector('.vivo'); if(vivo) vivo.scrollIntoView({block:'nearest'});
+  });
+  $('ipProx').onclick = () => cmd('prox'); $('ipAnt').onclick = () => cmd('ant');
+  $('ipTx').onclick = () => cmd('semTexto'); $('ipLogo').onclick = () => cmd('logo'); $('ipBg').onclick = () => cmd('semFundo'); $('ipTudo').onclick = () => cmd('tudo');
+  $('ipLst').onclick = e => { const d = e.target.closest('[data-s]'); if(d && est) cmd('ir', {i:est.i, s:+d.dataset.s}); };
+  $('ipLista').onclick = e => { const d = e.target.closest('[data-i]'); if(d) cmd('ir', {i:+d.dataset.i, s:0}); };
+  try{ if(navigator.wakeLock) navigator.wakeLock.request('screen').catch(() => {}); }catch(e){}
+}
+
+/* =========================================================
+   começo
+   ========================================================= */
+let papelPedido = null;
+function mostrar(papel){
+  ['inicio', 'login'].forEach(x => $(x).classList.add('hidden'));
+  guardar('papel', papel);
+  if(papel === 'mac'){ $('mac').classList.remove('hidden'); iniciarMac(); }
+  else { $('ipad').classList.remove('hidden'); iniciarIpad(ler('codIpad', '')); }
+}
+async function escolher(papel){
+  if(papel === 'ipad'){
+    const c = String($('inCod').value || '').replace(/\D/g, '');
+    if(c.length < 4){ $('erroInicio').textContent = 'Digite o código que aparece no alto da tela do computador.'; return; }
+    guardar('codIpad', c);
+  }
+  if(!(await temLogin())){ papelPedido = papel; $('inicio').classList.add('hidden'); $('login').classList.remove('hidden'); $('inEmail').focus(); return; }
+  mostrar(papel);
+}
+function trocar(){ guardar('papel', null); location.reload(); }
+$('escMac').onclick = () => escolher('mac');
+$('escIpad').onclick = () => escolher('ipad');
+$('btnTrocaMac').onclick = trocar; $('btnTrocaIpad').onclick = trocar;
+$('btnVoltarLogin').onclick = () => { $('login').classList.add('hidden'); $('inicio').classList.remove('hidden'); };
+$('btnEntrar').onclick = async function(){
+  const email = $('inEmail').value.trim(), senha = $('inSenha').value, b = this;
+  if(!email || !senha){ $('erroLogin').textContent = 'Preencha e-mail e senha.'; return; }
+  b.disabled = true; b.textContent = 'Entrando…'; $('erroLogin').textContent = '';
+  try{
+    const r = await fetch(SUPABASE_URL + '/auth/v1/token?grant_type=password', {method:'POST', headers:{'Content-Type':'application/json', apikey:SUPABASE_KEY}, body:JSON.stringify({email, password:senha})});
+    const d = await r.json();
+    if(!r.ok) throw new Error(/invalid login/i.test(d.msg || d.error_description || '') ? 'E-mail ou senha incorretos.' : (d.msg || d.error_description || 'Não consegui entrar.'));
+    guardarSessao(d); mostrar(papelPedido || 'mac');
+  }catch(e){ $('erroLogin').textContent = e.message; }
+  b.disabled = false; b.textContent = 'Entrar';
+};
+$('inSenha').addEventListener('keydown', e => { if(e.key === 'Enter') $('btnEntrar').click(); });
+
+(async function(){
+  if(new URLSearchParams(location.search).get('telao')){ iniciarSaida(); return; }
+  $('inCod').value = ler('codIpad', '');
+  const p = ler('papel', null);
+  if(p && await temLogin() && (p === 'mac' || ler('codIpad', ''))){ mostrar(p); return; }
+  $('inicio').classList.remove('hidden');
+})();
+}
+</script>
+</body>
+</html>
