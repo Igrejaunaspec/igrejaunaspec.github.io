@@ -77,12 +77,21 @@ h2{font-size:12px;color:var(--mut);margin:14px 0 6px;font-weight:700}h2:first-ch
 .tela .ld{position:absolute;inset:0;display:grid;place-items:center;font:700 4cqw Montserrat,sans-serif;color:#ffffffcc}
 .vivoTag{display:inline-flex;align-items:center;gap:6px;font-weight:700;font-size:12px;color:var(--ouro)}
 .vivoTag:before{content:"";width:8px;height:8px;border-radius:50%;background:var(--ouro)}
-.limpa{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px}
+.limpa{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:10px}
+.limpa button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 4px;font-weight:700;font-size:16px}
+.limpa small{font-size:11px;font-weight:400;color:var(--mut)}.limpa button.on small{color:#fff}
+.limpa .tudo{color:#ff8a8a}
 .limpa button.on{background:var(--verm);border-color:var(--verm)}
-.midias{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.midias{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}
+.meio{display:grid;grid-template-rows:minmax(0,1fr) auto;border-right:1px solid var(--ln);min-height:0}
+.meio .slides{border:0;min-height:0}
+.bin{border-top:1px solid var(--ln);background:#0f1114;padding:10px 12px;max-height:230px;overflow:auto}
+.binTop{display:flex;align-items:center;gap:10px;margin-bottom:8px;flex-wrap:wrap}.binTop .dica{flex:1}.binTop button{min-height:34px;padding:4px 10px}
+.biblio{max-height:38vh;overflow:auto}
+.md .add{position:absolute;top:3px;left:3px;font-size:11px;background:#000b;border-radius:5px;padding:2px 6px;font-weight:700}
 .md{padding:0;border-radius:6px;overflow:hidden;aspect-ratio:16/9;position:relative;border:2px solid var(--ln);min-height:0}
 .md.on{border-color:var(--ouro)}.md>img,.md>video,.md>div{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.md span{position:absolute;left:0;right:0;bottom:0;font-size:11px;background:#000a;padding:2px 4px;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.md span.nm{position:absolute;left:0;right:0;bottom:0;font-size:11px;background:#000a;padding:2px 4px;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .md .del{position:absolute;top:2px;right:2px;width:22px;height:22px;min-height:0;padding:0;border-radius:50%;background:#000b;border:0;font-size:12px;display:none}
 .md:hover .del{display:block}
 .dica{color:var(--mut);font-size:13px}
@@ -100,13 +109,14 @@ dialog textarea{height:320px;margin-top:8px}
 .grandes{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
 .grandes button{min-height:90px;font-size:22px;font-weight:700}
 .lst button{display:block;width:100%;text-align:left;margin-bottom:6px;white-space:pre-line;font-size:15px}
+.ipMid{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:6px}.ipMid button{font-size:13px;min-height:48px}.ipMid button.on{border-color:var(--ouro);background:#2e2614}
 .lst button.vivo{border-color:var(--ouro);background:#2e2614}
 /* janela do telão */
 body.saida{background:#000;cursor:none}
 body.saida .tela{position:fixed;inset:0;aspect-ratio:auto;border-radius:0}
 #dica{position:fixed;inset:auto 0 24px 0;margin:auto;width:max-content;max-width:90vw;background:#1D3A5Cee;color:#fff;padding:12px 18px;border-radius:10px;font-size:16px;cursor:pointer}
 @media(max-width:1000px){.mesa{grid-template-columns:220px minmax(0,1fr)}.mesa .dir{grid-column:1/-1;order:-1;border-bottom:1px solid var(--ln)}}
-@media(max-width:700px){.mesa{display:flex;flex-direction:column;height:auto}.col{border-right:0;border-bottom:1px solid var(--ln)}.mesa .esq{order:2}.grade{grid-template-columns:1fr 1fr;gap:8px}.ipad{grid-template-columns:1fr}}
+@media(max-width:700px){.mesa{display:flex;flex-direction:column;height:auto}.col,.meio{border-right:0;border-bottom:1px solid var(--ln)}.mesa .esq{order:2}.bin{max-height:none}.grade{grid-template-columns:1fr 1fr;gap:8px}.ipad{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -144,32 +154,34 @@ body.saida .tela{position:fixed;inset:0;aspect-ratio:auto;border-radius:0}
  </header>
  <div class="mesa">
   <section class="col esq">
-   <h2>Lista do culto</h2><div id="lista"></div>
    <h2>Biblioteca</h2>
    <input class="busca" id="busca" placeholder="Buscar música" aria-label="Buscar música">
-   <div id="biblio"><p class="dica">Carregando músicas…</p></div>
+   <div id="biblio" class="biblio"><p class="dica">Carregando músicas…</p></div>
    <div class="row" style="margin-top:8px"><button id="nova">+ Nova música</button></div>
+   <h2 style="margin-top:18px">Lista do culto</h2><div id="lista"></div>
   </section>
-  <section class="col">
-   <div class="tit"><h3 id="itTit"></h3><button id="editar">Editar letra</button></div>
-   <div class="grade" id="grade"></div>
-   <p class="dica" style="margin-top:16px">Teclado: <kbd>→</kbd> ou <kbd>espaço</kbd> próximo · <kbd>←</kbd> anterior · <kbd>T</kbd> limpar texto · <kbd>F</kbd> limpar fundo · <kbd>L</kbd> logo · <kbd>Esc</kbd> limpar tudo</p>
+  <section class="meio">
+   <div class="col slides">
+    <div class="tit"><h3 id="itTit"></h3><button id="editar">Editar letra</button></div>
+    <div class="grade" id="grade"></div>
+    <p class="dica" style="margin-top:16px">Teclado: <kbd>→</kbd> ou <kbd>espaço</kbd> próximo · <kbd>←</kbd> anterior · <kbd>T</kbd> limpar slide · <kbd>F</kbd> limpar mídia · <kbd>L</kbd> logo · <kbd>Esc</kbd> limpar tudo</p>
+   </div>
+   <div class="bin">
+    <div class="binTop"><b>Mídias</b><span class="dica">Clique para mostrar no telão (a letra fica por cima)</span>
+     <input type="file" id="arq" accept="image/*,video/*" multiple hidden><button id="btnArq">+ Imagem ou vídeo</button></div>
+    <div class="midias" id="midias"></div>
+   </div>
   </section>
   <section class="col dir">
    <h2><span class="vivoTag">Ao vivo no telão</span></h2>
    <div class="tela" id="saida"></div>
    <div class="limpa">
-     <button id="bTx">Limpar texto</button><button id="bBg">Limpar fundo</button>
-     <button id="bLogo">Tela do logo</button><button id="bTudo">Limpar tudo</button>
+     <button id="bTudo" class="tudo" title="Limpar tudo (Esc)">✕<small>Tudo</small></button>
+     <button id="bTx" title="Limpar slide (T)">Aa<small>Slide</small></button>
+     <button id="bBg" title="Limpar mídia (F)">▣<small>Mídia</small></button>
+     <button id="bLogo" title="Tela do logo (L)">◎<small>Logo</small></button>
    </div>
    <h2>Próximo</h2><div class="tela" id="prox"></div>
-   <h2>Mídias (clique para usar de fundo)</h2>
-   <div class="midias" id="midias"></div>
-   <div class="row" style="margin-top:8px">
-    <input type="file" id="arq" accept="image/*,video/*" multiple hidden>
-    <button id="btnArq">+ Imagem ou vídeo</button>
-   </div>
-   <p class="dica">Shift + clique numa mídia coloca ela na lista do culto. As mídias ficam guardadas só neste computador.</p>
   </section>
  </div>
 </section>
@@ -185,9 +197,9 @@ body.saida .tela{position:fixed;inset:0;aspect-ratio:auto;border-radius:0}
   <div>
    <h2><span class="vivoTag">Ao vivo</span></h2><div class="tela" id="ipSaida"></div>
    <div class="grandes"><button id="ipAnt">← Anterior</button><button id="ipProx" class="azul">Próximo →</button></div>
-   <div class="limpa"><button id="ipTx">Limpar texto</button><button id="ipLogo">Tela do logo</button><button id="ipBg">Limpar fundo</button><button id="ipTudo">Limpar tudo</button></div>
+   <div class="limpa"><button id="ipTudo" class="tudo">✕<small>Tudo</small></button><button id="ipTx">Aa<small>Slide</small></button><button id="ipBg">▣<small>Mídia</small></button><button id="ipLogo">◎<small>Logo</small></button></div>
   </div>
-  <div><h2 id="ipTit">Slides</h2><div class="lst" id="ipLst"></div><h2>Lista do culto</h2><div id="ipLista"></div></div>
+  <div><h2 id="ipTit">Slides</h2><div class="lst" id="ipLst"></div><h2>Lista do culto</h2><div id="ipLista"></div><h2>Mídias</h2><div class="ipMid" id="ipMid"></div></div>
  </div>
 </section>
 
@@ -412,12 +424,12 @@ function pinta(){
   $('editar').classList.toggle('hidden', !it || it.k !== 's' || !song(it.id));
   $('grade').innerHTML = slides(it).map((x, k) => `<button class="sl ${S.sel===v.i && k===v.s ? 'vivo' : ''}" data-s="${k}"><div class="cap"><i style="background:${cor(x.g)}"></i>${esc(x.g)}</div><div class="tela" data-t="${k}"></div></button>`).join('');
   $('grade').querySelectorAll('[data-t]').forEach(el => { const x = slides(it)[+el.dataset.t]; pintaTela(el, {txt:x.t, bg:midia(x.m || v.fundo)}); });
-  $('midias').innerHTML = FUNDOS.concat(S.midias).map(m => `<button class="md ${m.id===v.fundo?'on':''}" data-m="${m.id}" title="${esc(m.nome)}">${bgHTML(m)}<span>${esc(m.nome)}</span>${m.tipo==='cor'?'':`<span class="del" data-del="${m.id}" title="Apagar">✕</span>`}</button>`).join('');
+  $('midias').innerHTML = FUNDOS.concat(S.midias).map(m => `<button class="md ${m.id===v.fundo?'on':''}" data-m="${m.id}" title="${esc(m.nome)}">${bgHTML(m)}<span class="nm">${esc(m.nome)}</span><span class="add" data-lst="${m.id}" title="Pôr na lista do culto">+ lista</span>${m.tipo==='cor'?'':`<span class="del" data-del="${m.id}" title="Apagar">✕</span>`}</button>`).join('');
   guardar('lista', S.lista); guardar('fundo', v.fundo);
   // manda o estado para o iPad (só o que mudou)
   const cur = S.lista[v.i];
   const est = {lista:S.lista.map(x => ({n:nomeIt(x) || '', m:x.k === 'm'})), i:v.i, s:v.s, nome:cur ? nomeIt(cur) : '',
-    sl:slides(cur).map(x => ({g:x.g, t:x.t})), q:{txt:q.txt, bg:q.bg && q.bg.tipo === 'cor' ? q.bg : {tipo:'cor', v:'#0c1a2c'}, semTexto:v.semTexto, semFundo:v.semFundo, logo:v.logo}};
+    sl:slides(cur).map(x => ({g:x.g, t:x.t})), md:FUNDOS.concat(S.midias).map(m => ({id:m.id, n:m.nome})), f:v.fundo, q:{txt:q.txt, bg:q.bg && q.bg.tipo === 'cor' ? q.bg : {tipo:'cor', v:'#0c1a2c'}, semTexto:v.semTexto, semFundo:v.semFundo, logo:v.logo}};
   const j = JSON.stringify(est);
   if(room && j !== ultimoEstado){ ultimoEstado = j; room.emit('estado', est); }
 }
@@ -534,6 +546,7 @@ function iniciarMac(){
       else if(c.c === 'ir') ir(+c.i, +c.s || 0);
       else if(c.c === 'semTexto' || c.c === 'semFundo' || c.c === 'logo') alterna(c.c);
       else if(c.c === 'tudo') limparTudo();
+      else if(c.c === 'fundo' && midia(c.id)){ S.vivo.fundo = c.id; S.vivo.semFundo = false; S.vivo.logo = false; pinta(); }
     });
   }
   // cliques
@@ -549,8 +562,9 @@ function iniciarMac(){
   $('midias').onclick = e => {
     const del = e.target.closest('[data-del]'); if(del){ e.stopPropagation(); return midiaApagar(del.dataset.del); }
     const d = e.target.closest('[data-m]'); if(!d) return;
-    if(e.shiftKey){ S.lista.push({k:'m', id:d.dataset.m}); S.sel = S.lista.length - 1; }
-    else { S.vivo.fundo = d.dataset.m; S.vivo.semFundo = false; }
+    const lst = e.target.closest('[data-lst]');
+    if(lst || e.shiftKey){ S.lista.push({k:'m', id:d.dataset.m}); S.sel = S.lista.length - 1; toast('Mídia colocada na lista do culto.'); }
+    else { S.vivo.fundo = d.dataset.m; S.vivo.semFundo = false; S.vivo.logo = false; }
     pinta();
   };
   $('btnArq').onclick = () => $('arq').click();
@@ -588,11 +602,13 @@ function iniciarIpad(cod){
     $('ipTit').textContent = e.nome || 'Slides';
     $('ipLst').innerHTML = (e.sl || []).map((x, k) => `<button data-s="${k}" class="${k === e.s ? 'vivo' : ''}"><b style="color:${cor(x.g)}">${esc(x.g)}</b>\n${esc(x.t || '(mídia)')}</button>`).join('');
     $('ipLista').innerHTML = (e.lista || []).map((x, k) => `<div class="it ${k === e.i ? 'vivo' : ''}" data-i="${k}"><span class="ico ${x.m ? 'm' : ''}">${x.m ? 'IMG' : '♪'}</span><span class="n">${esc(x.n)}</span></div>`).join('');
+    $('ipMid').innerHTML = (e.md || []).map(m => `<button data-f="${esc(m.id)}" class="${m.id === e.f ? 'on' : ''}">${esc(m.n)}</button>`).join('');
     const vivo = $('ipLst').querySelector('.vivo'); if(vivo) vivo.scrollIntoView({block:'nearest'});
   });
   $('ipProx').onclick = () => cmd('prox'); $('ipAnt').onclick = () => cmd('ant');
   $('ipTx').onclick = () => cmd('semTexto'); $('ipLogo').onclick = () => cmd('logo'); $('ipBg').onclick = () => cmd('semFundo'); $('ipTudo').onclick = () => cmd('tudo');
   $('ipLst').onclick = e => { const d = e.target.closest('[data-s]'); if(d && est) cmd('ir', {i:est.i, s:+d.dataset.s}); };
+  $('ipMid').onclick = e => { const d = e.target.closest('[data-f]'); if(d) cmd('fundo', {id:d.dataset.f}); };
   $('ipLista').onclick = e => { const d = e.target.closest('[data-i]'); if(d) cmd('ir', {i:+d.dataset.i, s:0}); };
   try{ if(navigator.wakeLock) navigator.wakeLock.request('screen').catch(() => {}); }catch(e){}
 }
