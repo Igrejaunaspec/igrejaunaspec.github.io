@@ -330,6 +330,7 @@ async function carregarAdmin(){
   PT.pedidos = pedidos || [];
   PT.hoje = regsHoje || [];
   if(PT.ficha && !PT.ficha.novo) await carregarFicha(PT.ficha.id, true);
+  if(PT.cal && PT.aba === 'calendario' && !PT.ficha) await ptCalRecarregarSilencioso();
 }
 function trabalhandoAgora(alunoId){
   const agora = new Date();
@@ -374,9 +375,10 @@ function desenharAdmin(){
   const agora = ativos.filter(a => trabalhandoAgora(a.id)).length;
   const devendo = ativos.filter(a => PT.banco[a.id] && +PT.banco[a.id].saldo_min < -0.5).length;
   const pend = PT.pedidos.filter(p => p.status === 'pendente').length;
-  const abas = [['alunos', 'Alunos'], ['pedidos', 'Pedidos', pend], ['revisar', 'Para revisar', PT.revisar.length], ['pausas', 'Férias e feriados'], ['relatorio', 'Relatório']];
+  const abas = [['alunos', 'Alunos'], ['calendario', 'Calendário'], ['pedidos', 'Pedidos', pend], ['revisar', 'Para revisar', PT.revisar.length], ['pausas', 'Férias e feriados'], ['relatorio', 'Relatório']];
   let corpo = '';
   if(PT.aba === 'alunos') corpo = htmlAlunos();
+  else if(PT.aba === 'calendario') corpo = htmlCalGeral();
   else if(PT.aba === 'pedidos') corpo = htmlPedidos();
   else if(PT.aba === 'revisar') corpo = htmlRevisar();
   else if(PT.aba === 'pausas') corpo = htmlPausas();
@@ -399,7 +401,12 @@ function desenharAdmin(){
   const busca = $('ptBusca');
   if(busca){ busca.oninput = () => { PT.busca = busca.value; const pos = busca.selectionStart; desenharAdmin(); const b2 = $('ptBusca'); b2.focus(); try{ b2.setSelectionRange(pos, pos); }catch(e){} }; }
 }
-window.ptAba = k => { PT.aba = k; desenharAdmin(); };
+async function ptCalRecarregarSilencioso(){
+  const c = PT.cal; const ini = somaDias(c.mes, -1), fim = new Date(c.mes.getFullYear(), c.mes.getMonth() + 1, 2);
+  const filtro = c.aluno ? `&aluno_id=eq.${encodeURIComponent(c.aluno)}` : '';
+  try{ c.regs = await buscarTodos(`pontos_registros?select=id,aluno_id,tipo,ts,origem,par_id${filtro}&ts=gte.${encodeURIComponent(ini.toISOString())}&ts=lt.${encodeURIComponent(fim.toISOString())}&order=ts`); }catch(e){}
+}
+window.ptAba = k => { PT.aba = k; if(k === 'calendario' && !PT.cal) return ptCalCarregar(); desenharAdmin(); };
 
 function htmlAlunos(){
   const termo = PT.busca.trim().toLowerCase();
@@ -432,6 +439,97 @@ function htmlAlunos(){
       <thead><tr><th>Aluno</th><th class="so-pc">Setor</th><th class="so-pc">Carga</th><th class="num">Mês</th><th class="num">Banco de horas</th></tr></thead>
       <tbody>${linhas || '<tr><td colspan="5"><div class="vazio">Nenhum aluno encontrado.</div></td></tr>'}</tbody>
     </table></div></div>`;
+}
+
+/* ---------- calendário geral ---------- */
+async function buscarTodos(caminho){
+  const tudo = []; let off = 0;
+  while(true){ const pag = await api(`${caminho}&limit=1000&offset=${off}`); tudo.push(...(pag || [])); if(!pag || pag.length < 1000) break; off += 1000; }
+  return tudo;
+}
+window.ptCalCarregar = async () => {
+  const c = PT.cal || (PT.cal = { mes: inicioMes(hojeD()), aluno: '', diaSel: chaveDia(hojeD()), regs: [], revisados: new Set() });
+  PT.aba = 'calendario';
+  const ini = somaDias(c.mes, -1), fim = new Date(c.mes.getFullYear(), c.mes.getMonth() + 1, 2);
+  const filtro = c.aluno ? `&aluno_id=eq.${encodeURIComponent(c.aluno)}` : '';
+  try{
+    const [regs, rev] = await Promise.all([
+      buscarTodos(`pontos_registros?select=id,aluno_id,tipo,ts,origem,par_id${filtro}&ts=gte.${encodeURIComponent(ini.toISOString())}&ts=lt.${encodeURIComponent(fim.toISOString())}&order=ts`),
+      api(`pontos_dias_revisados?select=aluno_id,dia&dia=gte.${chaveDia(ini)}&dia=lt.${chaveDia(fim)}${filtro}`)
+    ]);
+    c.regs = regs; c.revisadosTodos = new Set((rev || []).map(r => r.aluno_id + '|' + r.dia));
+    c.revisados = new Set((rev || []).filter(r => r.aluno_id === c.aluno).map(r => r.dia));
+  }catch(e){ toast(e.message, 'err'); }
+  desenharAdmin();
+};
+window.ptCalAluno = id => { PT.cal.aluno = id; ptCalCarregar(); };
+window.ptCalSel = k => { PT.cal.diaSel = k; desenharAdmin(); };
+window.ptCalMes = n => {
+  const c = PT.cal; c.mes = new Date(c.mes.getFullYear(), c.mes.getMonth() + n, 1);
+  const h = hojeD(); c.diaSel = (c.mes.getMonth() === h.getMonth() && c.mes.getFullYear() === h.getFullYear()) ? chaveDia(h) : chaveDia(c.mes);
+  ptCalCarregar();
+};
+function htmlCalGeral(){
+  const c = PT.cal; if(!c) return '<div class="card"><div class="vazio">Carregando...</div></div>';
+  const ativos = PT.alunos.filter(a => a.ativo);
+  const seletor = `<div class="card pt-filtros" style="margin-bottom:16px"><div class="field" style="flex:1 1 260px;margin:0"><label>Ver calendário de</label>
+    <select onchange="ptCalAluno(this.value)"><option value="">Todos os alunos (resumo do dia)</option>${ativos.map(a => `<option value="${esc(a.id)}" ${c.aluno === a.id ? 'selected' : ''}>${esc(a.nome)}</option>`).join('')}</select></div></div>`;
+  if(c.aluno){
+    const a = PT.alunos.find(x => x.id === c.aluno);
+    if(!a) return seletor;
+    return seletor + `<div class="pt-grade2"><div>${htmlCalendario(a, c, false, { sel:'ptCalSel', mes:'ptCalMes', modo:'cal' })}</div>
+      <div class="card"><h2>${esc(a.nome)}</h2><div class="pt-muted">${esc(nomeSetor(a.setor))} · ${esc(escalaTexto(a))}</div>
+      ${PT.banco[a.id] ? `<div class="pt-banco" style="margin-top:12px"><b class="${corSaldo(+PT.banco[a.id].saldo_min)}">${fmtH(+PT.banco[a.id].saldo_min, true)}</b><span class="pt-muted">banco de horas hoje</span></div>` : ''}
+      <div class="pt-acoes"><button class="btn primary" onclick="ptAbrirFicha('${esc(a.id)}','${c.diaSel}')">Abrir ficha completa</button></div></div></div>`;
+  }
+  // todos os alunos: cada dia mostra o total de horas e quantos vieram
+  const hoje = hojeD(); const porAluno = {};
+  c.regs.forEach(r => (porAluno[r.aluno_id] = porAluno[r.aluno_id] || []).push(r));
+  const porAlunoDia = {}; Object.keys(porAluno).forEach(id => porAlunoDia[id] = agruparPorDia(porAluno[id]));
+  const resumoDia = d => {
+    const k = chaveDia(d); let mins = 0, vieram = 0, prob = 0, faltas = 0; const linhas = [];
+    ativos.forEach(a => {
+      const regs = (porAlunoDia[a.id] || {})[k] || []; const cc = calcDia(regs, d < hoje); const meta = metaDia(a, d);
+      const p = cc.mot.length && !c.revisadosTodos.has(a.id + '|' + k);
+      if(regs.length){ vieram++; mins += cc.mins; }
+      if(p) prob++;
+      if(meta > 0 && !regs.length && d < hoje) faltas++;
+      if(regs.length || (meta > 0 && d <= hoje)) linhas.push({ a, regs, cc, meta, p });
+    });
+    return { mins, vieram, prob, faltas, linhas };
+  };
+  const prim = c.mes, ult = new Date(prim.getFullYear(), prim.getMonth() + 1, 0);
+  const feriadoDe = d => (PT.pausas || []).find(p => !p.aluno_id && chaveDia(d) >= p.inicio && chaveDia(d) <= p.fim);
+  let cel = ''; for(let i = 0; i < prim.getDay(); i++) cel += '<span></span>';
+  for(let d = new Date(prim); d <= ult; d = somaDias(d, 1)){
+    const k = chaveDia(d); const r = d > hoje ? null : resumoDia(d); const fer = feriadoDe(d);
+    let cls = '', txt = '';
+    if(fer && (!r || !r.vieram)){ cls = 'fer'; txt = 'feriado'; }
+    else if(r && r.prob){ cls = 'inc'; txt = `${r.vieram}·${fmtH(r.mins)}`; }
+    else if(r && r.vieram){ cls = 'ok'; txt = `${r.vieram}·${fmtH(r.mins)}`; }
+    if(k === chaveDia(hoje)) cls += ' hoje';
+    if(k === c.diaSel) cls += ' sel';
+    cel += `<button class="${cls}" onclick="ptCalSel('${k}')" aria-label="Dia ${d.getDate()}"><b>${d.getDate()}</b><small>${txt}</small></button>`;
+  }
+  const p = c.diaSel.split('-'); const dSel = new Date(+p[0], +p[1] - 1, +p[2]);
+  const rs = dSel > hoje ? null : resumoDia(dSel); const ferSel = feriadoDe(dSel);
+  const podeAvancar = new Date(prim.getFullYear(), prim.getMonth() + 1, 1) <= hoje;
+  const detalhe = !rs ? '<div class="pt-muted">Dia que ainda não chegou.</div>'
+    : (rs.linhas.length ? rs.linhas.sort((x, y) => (y.p - x.p) || (y.regs.length - x.regs.length) || x.a.nome.localeCompare(y.a.nome)).map(l => `<div class="pt-item" style="cursor:pointer" onclick="ptAbrirFicha('${esc(l.a.id)}','${c.diaSel}')">
+        <div class="q"><b>${esc(l.a.nome)}</b>${l.p ? `<span class="pt-tag am">${esc(l.cc.mot.join(', '))}</span>` : ''}
+          <div class="pt-muted" style="font-family:var(--mono)">${l.regs.length ? l.regs.map(r => (l.cc.ign[r.id] ? '~' : '') + (r.tipo === 'entrada' ? 'E ' : 'S ') + hhmm(r.ts)).join(' · ') : '<span class="pt-neg">não veio</span>'}</div></div>
+        <div style="text-align:right"><b>${fmtH(l.cc.mins)}</b><div class="pt-muted">devia ${fmtH(l.meta)}</div></div></div>`).join('') : '<div class="pt-muted">Ninguém devia vir nem veio neste dia.</div>');
+  return seletor + `<div class="pt-grade2"><div class="card">
+      <div class="pt-cal-topo"><h3>${MESES[prim.getMonth()]} ${prim.getFullYear()}</h3>
+        <button class="btn icon" aria-label="Mês anterior" onclick="ptCalMes(-1)">‹</button><button class="btn icon" aria-label="Próximo mês" onclick="ptCalMes(1)" ${podeAvancar ? '' : 'disabled'}>›</button></div>
+      <div class="pt-cal-sem"><span>D</span><span>S</span><span>T</span><span>Q</span><span>Q</span><span>S</span><span>S</span></div>
+      <div class="pt-cal" style="margin-top:4px">${cel}</div>
+      <div class="pt-legenda"><span>Em cada dia: quantos alunos vieram · total de horas</span><span><i style="background:var(--pt-am);border-color:var(--pt-amb)"></i>Tem dia para revisar</span><span><i style="background:var(--panel2);border-color:var(--border)"></i>Feriado</span></div>
+    </div>
+    <div class="card"><div class="pt-muted" style="letter-spacing:.06em;text-transform:uppercase">${SEMANA_LONGA[dSel.getDay()]}, ${p[2]}/${p[1]}/${p[0]}</div>
+      ${ferSel ? `<div class="pt-faixa info" style="margin:8px 0">${esc(ferSel.motivo)}: ninguém deve horas.</div>` : ''}
+      ${rs ? `<div style="font-weight:700;font-size:15px;margin:6px 0 4px">${rs.vieram} ${rs.vieram === 1 ? 'aluno veio' : 'alunos vieram'} · ${fmtH(rs.mins)} no total${rs.faltas ? ` · <span class="pt-neg">${rs.faltas} ${rs.faltas === 1 ? 'faltou' : 'faltaram'}</span>` : ''}</div>` : ''}
+      ${detalhe}</div></div>`;
 }
 
 /* ---------- pedidos de ajuste ---------- */
@@ -624,7 +722,8 @@ async function carregarFicha(id, silencioso){
   f.regs = regs || []; f.revisados = new Set((rev || []).map(r => r.dia)); f.hist = hist || [];
 }
 
-function htmlCalendario(a, f, admin){
+function htmlCalendario(a, f, admin, nav){
+  const hNav = nav || { sel:'ptSelDia', mes:'ptMes', modo: admin ? 'admin' : 'aluno' };
   const hoje = hojeD();
   const porDia = agruparPorDia(f.regs);
   const prim = f.mes, ult = new Date(prim.getFullYear(), prim.getMonth() + 1, 0);
@@ -643,20 +742,21 @@ function htmlCalendario(a, f, admin){
     else if(c.aberto){ cls = 'ok'; h = 'aberto'; }
     if(k === chaveDia(hoje)) cls += ' hoje';
     if(k === f.diaSel) cls += ' sel';
-    cel += `<button class="${cls}" onclick="ptSelDia('${k}')" aria-label="Dia ${d.getDate()}"><b>${d.getDate()}</b><small>${h}</small></button>`;
+    cel += `<button class="${cls}" onclick="${hNav.sel}('${k}')" aria-label="Dia ${d.getDate()}"><b>${d.getDate()}</b><small>${h}</small></button>`;
   }
   const podeAvancar = new Date(prim.getFullYear(), prim.getMonth() + 1, 1) <= hoje;
   return `<div class="card">
     <div class="pt-cal-topo"><h3>${MESES[prim.getMonth()]} ${prim.getFullYear()}</h3>
-      <button class="btn icon" aria-label="Mês anterior" onclick="ptMes(-1)">‹</button><button class="btn icon" aria-label="Próximo mês" onclick="ptMes(1)" ${podeAvancar ? '' : 'disabled'}>›</button></div>
+      <button class="btn icon" aria-label="Mês anterior" onclick="${hNav.mes}(-1)">‹</button><button class="btn icon" aria-label="Próximo mês" onclick="${hNav.mes}(1)" ${podeAvancar ? '' : 'disabled'}>›</button></div>
     <div class="pt-cal-sem"><span>D</span><span>S</span><span>T</span><span>Q</span><span>Q</span><span>S</span><span>S</span></div>
     <div class="pt-cal" style="margin-top:4px">${cel}</div>
     <div class="pt-legenda"><span><i style="background:var(--pt-ok);border-color:var(--pt-okb)"></i>Fez as horas</span><span><i style="background:var(--pt-red);border-color:var(--pt-redb)"></i>Faltou</span>
       <span><i style="background:var(--pt-am);border-color:var(--pt-amb)"></i>Para revisar</span><span><i style="background:var(--pt-ex);border-color:var(--pt-exb)"></i>Hora extra</span>
       <span><i style="background:var(--panel2);border-color:var(--border)"></i>Folga/feriado</span></div>
-  </div>${htmlDia(a, f, porDia, admin)}`;
+  </div>${htmlDia(a, f, porDia, hNav.modo)}`;
 }
-function htmlDia(a, f, porDia, admin){
+function htmlDia(a, f, porDia, modo){
+  const admin = modo === 'admin';
   const p = f.diaSel.split('-'); const d = new Date(+p[0], +p[1] - 1, +p[2]);
   const regs = porDia[f.diaSel] || []; const hoje = hojeD(); const passado = d < hoje;
   const c = calcDia(regs, passado); const meta = metaDia(a, d); const pausa = emPausa(a, d);
@@ -680,6 +780,7 @@ function htmlDia(a, f, porDia, admin){
     <div class="pt-acoes">
       ${admin ? `<button class="btn" onclick="ptNovaBatida()">+ Batida</button><button class="btn" onclick="ptLancarHoras()">+ Lançar horas</button>
         ${problema ? `<button class="btn primary" onclick="ptMarcarRevisado('${esc(a.id)}','${f.diaSel}')">Está certo</button>` : ''}`
+      : modo === 'cal' ? `<button class="btn primary" onclick="ptAbrirFicha('${esc(a.id)}','${f.diaSel}')">Abrir ficha e corrigir</button>`
       : ((problema || (meta && passado && !c.mins)) ? `<button class="btn primary" onclick="ptPedirAjuste()">Pedir ajuste deste dia</button>` : '')}
     </div></div>`;
 }
