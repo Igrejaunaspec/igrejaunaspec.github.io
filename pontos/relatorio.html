@@ -146,17 +146,19 @@ function calcular(){
   const porAluno = {}; (D.registros || []).forEach(r => (porAluno[r.aluno_id] = porAluno[r.aluno_id] || []).push(r));
   const rev = new Set((D.revisados || []).map(v => v.aluno_id + '|' + v.dia));
   const banco = {}; (D.banco || []).forEach(b => banco[b.aluno_id] = b);
+  const abonos = {}; (D.abonos || []).forEach(x => { const k = x.aluno_id + '|' + x.dia; (abonos[k] = abonos[k] || []).push(x); });
   ST.meses_lista = []; for(let i = 0; i < ST.meses; i++){ const d = new Date(ini.getFullYear(), ini.getMonth() + i, 1); ST.meses_lista.push({ k: `${d.getFullYear()}-${z(d.getMonth() + 1)}`, nome: MESES[d.getMonth()] }); }
   ST.linhas = (D.alunos || []).map(a => {
-    const pd = porDia(porAluno[a.id] || []); const mes = {}; let devia = 0, trab = 0, rv = 0; const dias = [];
+    const pd = porDia(porAluno[a.id] || []); const mes = {}; let devia = 0, trab = 0, rv = 0, abT = 0; const dias = [];
     for(let d = new Date(ini); d < fim; d = soma(d, 1)){
       const k = chave(d); const regs = pd[k] || []; const c = calc(regs, d < h); const meta = metaDia(a, d); const p = pausa(a, d);
-      devia += meta; trab += c.mins; mes[k.slice(0, 7)] = (mes[k.slice(0, 7)] || 0) + c.mins;
+      const abl = abonos[a.id + '|' + k] || []; const ab = abl.reduce((s2, x) => s2 + +x.minutos, 0);
+      devia += meta; trab += c.mins; abT += ab; mes[k.slice(0, 7)] = (mes[k.slice(0, 7)] || 0) + c.mins;
       const prob = c.mot.length && !rev.has(a.id + '|' + k);
       if(prob) rv++;
-      if(regs.length || (meta > 0 && d < h) || (p && regs.length)) dias.push({ k, d, regs, c, meta, prob, pausa: p });
+      if(regs.length || ab || (meta > 0 && d < h) || (p && regs.length)) dias.push({ k, d, regs, c, meta, prob, pausa: p, ab, abl });
     }
-    return { a, mes, devia, trab, rv, dias, banco: banco[a.id] ? +banco[a.id].saldo_min : null };
+    return { a, mes, devia, trab, ab: abT, rv, dias, banco: banco[a.id] ? +banco[a.id].saldo_min : null };
   });
 }
 
@@ -225,13 +227,14 @@ function linhasTabela(lista){
 }
 window.__verAluno = id => { ST.aluno = id; desenhar(); window.scrollTo(0, 0); };
 function htmlAluno(l){
-  const a = l.a; const saldoP = l.trab - l.devia;
+  const a = l.a; const saldoP = l.trab + l.ab - l.devia;
   const dias = l.dias.slice().reverse();
   return `<button class="btn voltar" onclick="window.__verAluno('')">‹ Todos os alunos</button>
     <div class="card"><div style="font-family:var(--display);font-weight:800;font-size:24px">${esc(a.nome)}</div>
       <div class="muted">${esc(nomeSetor(a.setor))}${a.bolsa ? ' · bolsa ' + esc(a.bolsa) : ''} · ${esc(escala(a))}${!a.ativo ? ' · inativo' : ''}</div></div>
     <div class="stats">
       <div class="stat e"><div class="r">Trabalhou no período</div><div class="v">${fmtH(l.trab)}</div><div class="r">devia ${fmtH(l.devia)}</div></div>
+      ${l.ab ? `<div class="stat" style="background:#f1eafd;border-color:#d6c6f5"><div class="r" style="color:#5b21b6">Abonos no período</div><div class="v" style="color:#5b21b6">${fmtH(l.ab)}</div><div class="r">horas perdoadas</div></div>` : ''}
       <div class="stat"><div class="r">Saldo do período</div><div class="v ${cor(saldoP)}">${fmtH(saldoP, true)}</div></div>
       <div class="stat"><div class="r">Banco de horas hoje</div><div class="v ${l.banco === null ? 'zero' : cor(l.banco)}">${l.banco === null ? '—' : fmtH(l.banco, true)}</div><div class="r">desde o início do banco</div></div>
       ${ST.meses_lista.map(m => `<div class="stat"><div class="r" style="text-transform:capitalize">${m.nome}</div><div class="v" style="color:var(--accent)">${fmtH(l.mes[m.k] || 0)}</div></div>`).join('')}
@@ -240,7 +243,8 @@ function htmlAluno(l){
       <div class="muted" style="margin-bottom:8px">Batidas riscadas não entram na conta. Dias em amarelo estão para revisar.</div>
       <div class="dia muted" style="font-size:12.5px"><span>Dia</span><span>Batidas</span><span class="n">Fez</span><span class="n d2">Devia</span></div>
       ${dias.length ? dias.map(x => `<div class="dia ${x.prob ? 'prob' : ''}"><span>${SEM[x.d.getDay()]} ${dataBR(x.k).slice(0, 5)}</span>
-        <span><span class="b">${x.regs.length ? x.regs.map(r => (x.c.ign[r.id] ? '<s>' : '') + (r.tipo === 'entrada' ? 'E ' : 'S ') + hhmm(r.ts) + (x.c.ign[r.id] ? '</s>' : '')).join(' · ') : (x.pausa ? esc(x.pausa.motivo || 'folga') : '<span class="neg">faltou</span>')}</span>
+        <span><span class="b">${x.regs.length ? x.regs.map(r => (x.c.ign[r.id] ? '<s>' : '') + (r.tipo === 'entrada' ? 'E ' : 'S ') + hhmm(r.ts) + (x.c.ign[r.id] ? '</s>' : '')).join(' · ') : (x.ab ? '' : (x.pausa ? esc(x.pausa.motivo || 'folga') : '<span class="neg">faltou</span>'))}</span>
+          ${x.ab ? `<div style="color:#5b21b6;font-size:13px">Abono de ${fmtH(x.ab)} · ${esc(x.abl[0].motivo)}${x.abl[0].autorizado_nome ? ' · autorizado por ' + esc(x.abl[0].autorizado_nome) : ''}</div>` : ''}
           ${x.prob ? `<div class="muted" style="color:#7a4a00">${esc(x.c.mot.join(', '))}</div>` : ''}</span>
         <span class="n"><b>${fmtH(x.c.mins)}</b></span><span class="n d2 muted">${fmtH(x.meta)}</span></div>`).join('') : '<div class="muted" style="padding:16px 0">Nenhum registro no período.</div>'}
     </div>`;
@@ -250,10 +254,10 @@ function baixarExcel(){
     const lista = ST.linhas.filter(l => (ST.inativos || l.a.ativo) && (!ST.setor || l.a.setor === ST.setor) && (!ST.aluno || l.a.id === ST.aluno));
     const resumo = lista.map(l => { const o = { 'Nome': l.a.nome, 'Setor': nomeSetor(l.a.setor), 'Escala': escala(l.a), 'Situação': l.a.ativo ? 'Ativo' : 'Inativo' };
       ST.meses_lista.forEach(m => o[`${m.nome} (h)`] = Math.round((l.mes[m.k] || 0) / 60 * 100) / 100);
-      o['Total (h)'] = Math.round(l.trab / 60 * 100) / 100; o['Devia (h)'] = Math.round(l.devia / 60 * 100) / 100;
-      o['Saldo do período (h)'] = Math.round((l.trab - l.devia) / 60 * 100) / 100; o['Banco de horas hoje (h)'] = l.banco === null ? '' : Math.round(l.banco / 60 * 100) / 100; o['Dias para revisar'] = l.rv; return o; });
+      o['Total (h)'] = Math.round(l.trab / 60 * 100) / 100; o['Abonos (h)'] = Math.round(l.ab / 60 * 100) / 100; o['Devia (h)'] = Math.round(l.devia / 60 * 100) / 100;
+      o['Saldo do período (h)'] = Math.round((l.trab + l.ab - l.devia) / 60 * 100) / 100; o['Banco de horas hoje (h)'] = l.banco === null ? '' : Math.round(l.banco / 60 * 100) / 100; o['Dias para revisar'] = l.rv; return o; });
     const dias = []; lista.forEach(l => l.dias.forEach(x => dias.push({ 'Nome': l.a.nome, 'Data': dataBR(x.k), 'Batidas': x.regs.map(r => (r.tipo === 'entrada' ? 'E ' : 'S ') + hhmm(r.ts) + (x.c.ign[r.id] ? ' (ignorada)' : '')).join('  '),
-      'Fez (h)': Math.round(x.c.mins / 60 * 100) / 100, 'Devia (h)': Math.round(x.meta / 60 * 100) / 100, 'Observação': x.prob ? x.c.mot.join(', ') : (x.pausa ? x.pausa.motivo : '') })));
+      'Fez (h)': Math.round(x.c.mins / 60 * 100) / 100, 'Abono (h)': Math.round((x.ab || 0) / 60 * 100) / 100, 'Devia (h)': Math.round(x.meta / 60 * 100) / 100, 'Observação': x.ab ? 'Abono: ' + x.abl[0].motivo : (x.prob ? x.c.mot.join(', ') : (x.pausa ? x.pausa.motivo : '')) })));
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(resumo), 'Resumo');
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(dias.length ? dias : [{ Nome: 'Nenhum registro' }]), 'Por dia');

@@ -177,6 +177,8 @@ function injetarEstilo(){
   .pt-cal .inc{background:var(--pt-am);border-color:var(--pt-amb);color:#7a4a00;}
   .pt-cal .extra{background:var(--pt-ex);border-color:var(--pt-exb);color:#1e3a8a;}
   .pt-cal .fer{background:var(--panel2);border-color:var(--border);color:var(--muted);}
+  .pt-cal .abono{background:#f1eafd;border-color:#d6c6f5;color:#5b21b6;}
+  .pt-faixa.ab{background:#f1eafd;color:#4c1d95;border:1px solid #d6c6f5;}
   .pt-cal .dever{color:var(--text);border-color:var(--border);}
   .pt-cal .hoje{box-shadow:inset 0 0 0 2px var(--dourado,#E2A33B);}
   .pt-cal .sel{outline:3px solid var(--accent);outline-offset:1px;}
@@ -667,24 +669,28 @@ window.ptBaixarRelatorio = async btn => {
       regs.push(...(pag || [])); if(!pag || pag.length < 1000) break; off += 1000;
     }
     const porAluno = {}; regs.forEach(r => (porAluno[r.aluno_id] = porAluno[r.aluno_id] || []).push(r));
+    const abL = await api(`pontos_abonos?select=aluno_id,dia,minutos,motivo&dia=gte.${chaveDia(ini)}&dia=lt.${chaveDia(fim)}`).catch(() => []);
+    const abonos = {}; (abL || []).forEach(x => abonos[x.aluno_id + '|' + x.dia] = (abonos[x.aluno_id + '|' + x.dia] || 0) + +x.minutos);
     const meses = []; for(let i = 0; i < n; i++){ const d = new Date(ini.getFullYear(), ini.getMonth() + i, 1); meses.push({ k: `${d.getFullYear()}-${z(d.getMonth() + 1)}`, nome: `${MESES[d.getMonth()]}/${d.getFullYear()}` }); }
     const resumo = [], dias = [];
     PT.alunos.filter(a => a.ativo || (porAluno[a.id] || []).length).forEach(a => {
       const porDia = agruparPorDia(porAluno[a.id] || []);
-      const totMes = {}; let devia = 0;
+      const totMes = {}; let devia = 0, abT = 0;
       for(let d = new Date(ini); d < fim; d = somaDias(d, 1)){
         const k = chaveDia(d); const c = calcDia(porDia[k] || [], d < hoje); const meta = metaDia(a, d);
+        const ab = abonos[a.id + '|' + k] || 0; abT += ab;
         devia += meta; totMes[k.slice(0, 7)] = (totMes[k.slice(0, 7)] || 0) + c.mins;
-        if((porDia[k] || []).length) dias.push({ 'Nome': a.nome, 'RA': a.ra || '', 'Setor': nomeSetor(a.setor), 'Data': k.split('-').reverse().join('/'),
-          'Batidas': porDia[k].map(r => (r.tipo === 'entrada' ? 'E ' : 'S ') + hhmm(r.ts) + (c.ign[r.id] ? ' (ignorada)' : '')).join('  '),
-          'Horas': Math.round(c.mins / 60 * 100) / 100, 'Devia': Math.round(meta / 60 * 100) / 100, 'Observação': c.mot.join(', ') });
+        if((porDia[k] || []).length || ab) dias.push({ 'Nome': a.nome, 'RA': a.ra || '', 'Setor': nomeSetor(a.setor), 'Data': k.split('-').reverse().join('/'),
+          'Batidas': (porDia[k] || []).map(r => (r.tipo === 'entrada' ? 'E ' : 'S ') + hhmm(r.ts) + (c.ign[r.id] ? ' (ignorada)' : '')).join('  '),
+          'Horas': Math.round(c.mins / 60 * 100) / 100, 'Abono': Math.round(ab / 60 * 100) / 100, 'Devia': Math.round(meta / 60 * 100) / 100, 'Observação': ab ? 'Abono de horas' : c.mot.join(', ') });
       }
       const linha = { 'Nome': a.nome, 'RA': a.ra || '', 'Setor': nomeSetor(a.setor), 'Situação': a.ativo ? 'Ativo' : 'Inativo', 'Carga (h/sem)': a.horas_semana ? +a.horas_semana : '', 'Escala': escalaTexto(a) };
       meses.forEach(m => linha[`${m.nome} (h)`] = Math.round((totMes[m.k] || 0) / 60 * 100) / 100);
       const trab = Object.values(totMes).reduce((s, v) => s + v, 0);
       linha['Total no período (h)'] = Math.round(trab / 60 * 100) / 100;
+      linha['Abonos no período (h)'] = Math.round(abT / 60 * 100) / 100;
       linha['Devia no período (h)'] = Math.round(devia / 60 * 100) / 100;
-      linha['Saldo do período (h)'] = Math.round((trab - devia) / 60 * 100) / 100;
+      linha['Saldo do período (h)'] = Math.round((trab + abT - devia) / 60 * 100) / 100;
       const b = PT.banco[a.id]; linha['Banco de horas hoje (h)'] = b ? Math.round(+b.saldo_min / 60 * 100) / 100 : '';
       linha['Dias para revisar'] = PT.revisar.filter(r => r.aluno_id === a.id).length;
       resumo.push(linha);
@@ -714,12 +720,14 @@ window.ptVoltar = () => { PT.ficha = null; desenharAdmin(); window.scrollTo(0, 0
 async function carregarFicha(id, silencioso){
   const f = PT.ficha; if(!f) return;
   const ini = somaDias(f.mes, -1), fim = new Date(f.mes.getFullYear(), f.mes.getMonth() + 1, 2);
-  const [regs, rev, hist] = await Promise.all([
+  const [regs, rev, hist, abonos] = await Promise.all([
     api(`pontos_registros?select=*&aluno_id=eq.${encodeURIComponent(id)}&ts=gte.${encodeURIComponent(ini.toISOString())}&ts=lt.${encodeURIComponent(fim.toISOString())}&order=ts`),
     api(`pontos_dias_revisados?select=dia&aluno_id=eq.${encodeURIComponent(id)}`),
-    PT.modo === 'admin' ? api(`pontos_registros_historico?select=*&aluno_id=eq.${encodeURIComponent(id)}&order=quando.desc&limit=15`).catch(() => []) : Promise.resolve([])
+    PT.modo === 'admin' ? api(`pontos_registros_historico?select=*&aluno_id=eq.${encodeURIComponent(id)}&order=quando.desc&limit=15`).catch(() => []) : Promise.resolve([]),
+    api(`pontos_abonos?select=*&aluno_id=eq.${encodeURIComponent(id)}&dia=gte.${chaveDia(ini)}&dia=lt.${chaveDia(fim)}`).catch(() => [])
   ]);
   f.regs = regs || []; f.revisados = new Set((rev || []).map(r => r.dia)); f.hist = hist || [];
+  f.abonos = {}; (abonos || []).forEach(x => (f.abonos[x.dia] = f.abonos[x.dia] || []).push(x));
 }
 
 function htmlCalendario(a, f, admin, nav){
@@ -732,8 +740,10 @@ function htmlCalendario(a, f, admin, nav){
   for(let d = new Date(prim); d <= ult; d = somaDias(d, 1)){
     const k = chaveDia(d); const regs = porDia[k] || []; const passado = d < hoje;
     const c = calcDia(regs, passado); const meta = metaDia(a, d); const pausa = emPausa(a, d);
+    const ab = ((f.abonos || {})[k] || []).reduce((s, x) => s + +x.minutos, 0);
     let cls = '', h = '';
     if(d > hoje){ cls = meta ? 'dever' : ''; h = meta ? '' : ''; }
+    else if(ab > 0 && !(c.mot.length && !f.revisados.has(k))){ cls = 'abono'; h = c.mins ? fmtH(c.mins) + '+ab' : 'abono'; }
     else if(c.mot.length && !f.revisados.has(k)){ cls = 'inc'; h = c.mins ? fmtH(c.mins) : '?'; }
     else if(pausa && !regs.length){ cls = 'fer'; h = 'folga'; }
     else if(meta > 0 && c.mins === 0 && !c.aberto){ cls = passado ? 'falta' : 'dever'; h = passado ? '0h' : ''; }
@@ -752,7 +762,7 @@ function htmlCalendario(a, f, admin, nav){
     <div class="pt-cal" style="margin-top:4px">${cel}</div>
     <div class="pt-legenda"><span><i style="background:var(--pt-ok);border-color:var(--pt-okb)"></i>Fez as horas</span><span><i style="background:var(--pt-red);border-color:var(--pt-redb)"></i>Faltou</span>
       <span><i style="background:var(--pt-am);border-color:var(--pt-amb)"></i>Para revisar</span><span><i style="background:var(--pt-ex);border-color:var(--pt-exb)"></i>Hora extra</span>
-      <span><i style="background:var(--panel2);border-color:var(--border)"></i>Folga/feriado</span></div>
+      <span><i style="background:var(--panel2);border-color:var(--border)"></i>Folga/feriado</span><span><i style="background:#f1eafd;border-color:#d6c6f5"></i>Abono</span></div>
   </div>${htmlDia(a, f, porDia, hNav.modo)}`;
 }
 function htmlDia(a, f, porDia, modo){
@@ -760,7 +770,8 @@ function htmlDia(a, f, porDia, modo){
   const p = f.diaSel.split('-'); const d = new Date(+p[0], +p[1] - 1, +p[2]);
   const regs = porDia[f.diaSel] || []; const hoje = hojeD(); const passado = d < hoje;
   const c = calcDia(regs, passado); const meta = metaDia(a, d); const pausa = emPausa(a, d);
-  const efeito = d > hoje ? null : c.mins - meta;
+  const abonos = (f.abonos || {})[f.diaSel] || []; const ab = abonos.reduce((s, x) => s + +x.minutos, 0);
+  const efeito = d > hoje ? null : c.mins + ab - meta;
   let resumo = pausa ? `${esc(pausa.motivo || 'Folga')}: não deve horas.` : (meta ? `Devia ${fmtH(meta)}` : 'Não é dia de trabalho');
   if(d <= hoje) resumo += regs.length ? ` · fez ${fmtH(c.mins)}${c.aberto ? ' (turno aberto desde ' + hhmm(c.aberto.ts) + ')' : ''}` : (meta && passado ? ' · não veio' : '');
   const problema = c.mot.length && !f.revisados.has(f.diaSel);
@@ -776,6 +787,8 @@ function htmlDia(a, f, porDia, modo){
     <div style="font-weight:700;font-size:15px;margin:6px 0 10px">${resumo}</div>
     ${problema ? `<div class="pt-faixa am" style="margin:0 0 10px">Para revisar: ${esc(c.mot.join(', '))}. As batidas riscadas não entram na conta.</div>` : ''}
     ${linhas || '<div class="pt-muted" style="margin-bottom:8px">Nenhuma batida neste dia.</div>'}
+    ${abonos.map(x => `<div class="pt-faixa ab" style="margin:0 0 6px">Abono de ${fmtH(+x.minutos)} · ${esc(x.motivo)}${x.autorizado_nome ? ' · autorizado por ' + esc(x.autorizado_nome) : ''}
+      ${admin ? `<button class="btn small" style="margin-left:auto" onclick="ptTirarAbono(${x.id})">Tirar abono</button>` : ''}</div>`).join('')}
     ${efeito === null ? '' : `<div style="display:flex;justify-content:space-between;padding-top:8px;border-top:1px solid var(--border-soft);font-size:14px"><span>Efeito no banco de horas</span><b class="${corSaldo(efeito)}">${fmtH(efeito, true)}</b></div>`}
     <div class="pt-acoes">
       ${admin ? `<button class="btn" onclick="ptNovaBatida()">+ Batida</button><button class="btn" onclick="ptLancarHoras()">+ Lançar horas</button>
@@ -816,8 +829,9 @@ function desenharFicha(){
       <div>
         ${f.novo ? '' : `<div class="card"><h2>Banco de horas</h2>
           ${b ? `<div class="pt-banco"><b class="${corSaldo(+b.saldo_min)}">${fmtH(+b.saldo_min, true)}</b><span class="pt-muted">${+b.saldo_min < -0.5 ? 'devendo' : (+b.saldo_min > 0.5 ? 'de crédito' : 'em dia')}</span></div>
-            <div class="pt-form" style="margin-top:10px"><div class="pt-faixa info" style="margin:0">Devia trabalhar<br><b>${fmtH(+b.meta_min)}</b></div><div class="pt-faixa info" style="margin:0">Trabalhou<br><b>${fmtH(+b.trabalhado_min)}</b></div></div>
-            <div class="pt-muted" style="margin-top:8px">Desde ${(b.inicio || '').split('-').reverse().join('/')}</div>`
+            <div class="pt-form" style="margin-top:10px"><div class="pt-faixa info" style="margin:0">Devia trabalhar<br><b>${fmtH(+b.meta_min)}</b></div><div class="pt-faixa info" style="margin:0">Trabalhou + abonos<br><b>${fmtH(+b.trabalhado_min)}</b></div></div>
+            <div class="pt-muted" style="margin-top:8px">Desde ${(b.inicio || '').split('-').reverse().join('/')}</div>
+            <div class="pt-acoes"><button class="btn" onclick="ptAbonar()">Abonar horas</button></div>`
           : '<div class="pt-muted">Ainda sem batidas, ou aluno inativo.</div>'}</div>`}
         <form class="card" id="ptFormAluno" onsubmit="ptSalvarAluno(event)">
           <h2>${f.novo ? 'Cadastrar aluno' : 'Dados e escala'}</h2>
@@ -909,6 +923,24 @@ function htmlHistorico(){
     ${h.map(x => `<div class="pt-item"><div class="q">${x.acao === 'criou' ? 'Criou' : x.acao === 'apagou' ? 'Apagou' : 'Mudou'} ${desc(x)}${x.acao === 'mudou' && x.antes && x.depois && x.antes.ts !== x.depois.ts ? ` (era ${hhmm(x.antes.ts)})` : ''}
       <div class="pt-muted">${new Date(x.quando).toLocaleString('pt-BR')}</div></div></div>`).join('')}</details></div>`;
 }
+
+/* ---------- abono de horas (horas perdoadas) ---------- */
+window.ptAbonar = () => {
+  const hoje = chaveDia(somaDias(hojeD(), -1));
+  ptFormulario('Abonar horas', `<p class="pt-muted" style="margin-top:0">Perdoa o que o aluno deve no período. Cada dia coberto aparece no calendário como "abono", com o motivo e quem autorizou. As horas a mais que ele já fez são descontadas antes.</p>
+    <div class="pt-form"><div class="field"><label>De</label><input type="date" name="ini" required value="${esc((alunoDaFicha() || {}).inicio_banco || '')}"></div>
+    <div class="field"><label>Até</label><input type="date" name="fim" required value="${hoje}" max="${chaveDia(hojeD())}"></div></div>
+    <div class="field"><label>Motivo</label><input type="text" name="motivo" required value="Horas perdoadas pela administração"></div>`,
+    async fd => {
+      const r = await rpc('pontos_abonar', { p_aluno: PT.ficha.id, p_inicio: fd.get('ini'), p_fim: fd.get('fim'), p_motivo: fd.get('motivo') });
+      toast(r && r.dias ? `Abono de ${fmtH(+r.minutos)} em ${r.dias} dias.` : ((r && r.mensagem) || 'Nada a abonar.'), 'ok');
+      await recarregarFicha();
+    });
+};
+window.ptTirarAbono = async id => {
+  if(!await ptPerguntar('Tirar o abono deste dia?', 'As horas voltam a contar como devidas.', 'Tirar abono')) return;
+  try{ await api(`pontos_abonos?id=eq.${id}`, { method:'DELETE' }); toast('Abono retirado.', 'ok'); await recarregarFicha(); }catch(e){ toast(e.message, 'err'); }
+};
 
 /* ---------- mexer nas batidas (admin) ---------- */
 function diaSelDate(){ const p = PT.ficha.diaSel.split('-'); return new Date(+p[0], +p[1] - 1, +p[2]); }
