@@ -301,7 +301,7 @@ function bgHTML(m){
 // pinta uma tela (camada do fundo só muda quando o fundo muda, para o vídeo não reiniciar).
 // q.fade = segundos do fader (transição suave); 0 = corte seco.
 function pintaTela(el, q){
-  if(!el.querySelector(':scope>.ld')) el.innerHTML = '<div class="bg"></div><div class="tx"></div><div class="ld" style="opacity:0">Igreja UNASP EC</div>';
+  if(!el.querySelector(':scope>.ld')) el.innerHTML = '<div class="bg"></div><div class="tx"></div><div class="ld" style="opacity:0"></div>';
   const ld = el.querySelector(':scope>.ld'), dur = Math.max(0, +q.fade || 0);
   const troca = (velho, novo, antesDe) => {
     el.insertBefore(novo, antesDe);
