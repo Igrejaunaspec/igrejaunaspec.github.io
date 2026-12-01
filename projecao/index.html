@@ -16,6 +16,9 @@
   var ultima = 0;
   function marca(){ var t = Date.now(); if(t - ultima > 20000){ ultima = t; try{ localStorage.setItem(ULT, String(t)); }catch(e){} } }
   window.marcarUso = marca;
+  // Enquanto a Projeção estiver aberta (computador, telão ou iPad), conta como "em uso":
+  // marca o uso a cada minuto, então a saída automática de 1h30 não acontece (nem aqui nem no app aberto em outra aba).
+  setInterval(function(){ try{ if(localStorage.getItem(CHAVE)) localStorage.setItem(ULT, String(Date.now())); }catch(e){} }, 60000);
   ['pointerdown','keydown','touchstart','wheel'].forEach(function(ev){ window.addEventListener(ev, marca, { passive:true, capture:true }); });
 })();
 </script>
