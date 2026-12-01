@@ -29,6 +29,16 @@ const PT = {
 };
 window.PT_ESTADO = PT;
 
+/* tamanho do "flutuar": itens largos crescem no máximo ~8px de cada lado (mesma conta do app) */
+document.addEventListener('mouseover', e => {
+  const el = e.target && e.target.closest ? e.target.closest('#paginaPontos .pt-cal button,#paginaPontos .pt-stat,#paginaPontos .pt-abas button,#paginaPontos .pt-dias button,#paginaPontos .pt-bater button.grande,#paginaPontos .pt-item,#paginaPontos .pt-batida,#paginaPontos tr.pt-linha') : null;
+  if(!el || el.dataset.flutuaW == el.offsetWidth) return;
+  const w = el.offsetWidth || 1, h = el.offsetHeight || 1;
+  const max = el.matches('.pt-cal button') ? 1.08 : 1.035;
+  el.style.setProperty('--flutua', Math.min(max, 1 + 16 / Math.max(w, h)).toFixed(4));
+  el.dataset.flutuaW = w;
+}, { passive:true });
+
 /* ---------- utilidades ---------- */
 const $ = id => document.getElementById(id);
 const esc = s => escapar(s);
@@ -204,6 +214,18 @@ function injetarEstilo(){
   .pt-modal h3{margin:0 0 10px;font-size:20px;color:var(--accent);}
   .pt-modal p{margin:0 0 14px;font-size:15px;line-height:1.45;color:var(--text);}
   .pt-modal .pt-acoes button{flex:1;min-height:46px;}
+  /* "flutuar" ao passar o mouse, igual ao resto do app (só em computador com mouse) */
+  @media (hover:hover) and (pointer:fine){
+    .pt-cal button,.pt-stat,.pt-abas button,.pt-tabela tr.pt-linha,.pt-item,.pt-dias button,.pt-batida,.pt-bater button.grande,#ptCalSug button{
+      transition:transform .28s cubic-bezier(.2,.8,.2,1), box-shadow .28s cubic-bezier(.2,.8,.2,1), background-color .16s ease, border-color .16s ease;}
+    .pt-cal button:hover{transform:scale(var(--flutua,1.06));box-shadow:0 0 0 1px rgba(20,32,52,.04),0 4px 14px rgba(20,32,52,.10),0 14px 40px rgba(20,32,52,.16);position:relative;z-index:2;}
+    .pt-stat:hover,.pt-abas button:hover,.pt-dias button:hover,.pt-bater button.grande:hover{transform:scale(var(--flutua,1.035));box-shadow:0 0 0 1px rgba(20,32,52,.04),0 3px 10px rgba(20,32,52,.10),0 10px 32px rgba(20,32,52,.16);}
+    .pt-tabela tr.pt-linha:hover,.pt-item:hover,.pt-batida:hover{transform:translateY(-2px) scale(var(--flutua,1.006));box-shadow:0 0 0 1px rgba(20,32,52,.04),0 3px 10px rgba(20,32,52,.10),0 10px 32px rgba(20,32,52,.16);position:relative;z-index:1;}
+    .pt-item:hover{background:var(--panel);border-radius:10px;}
+    .pt-tabela tr.pt-linha:hover td{background:var(--panel);}
+    #ptCalSug button:hover{background:var(--panel2) !important;}
+    .pt-cal button:active,.pt-stat:active,.pt-abas button:active,.pt-tabela tr.pt-linha:active,.pt-item:active{transform:scale(.985);transition-duration:.08s;}
+  }
   @media (max-width:700px){
     .pt-topo h2{font-size:26px;}
     .pt-tabela .so-pc{display:none;}
