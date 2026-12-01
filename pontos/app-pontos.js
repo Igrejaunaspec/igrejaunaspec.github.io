@@ -555,8 +555,8 @@ function htmlCalGeral(){
       const p = cc.mot.length && !c.revisadosTodos.has(a.id + '|' + k);
       if(regs.length){ vieram++; mins += cc.mins; }
       if(p) prob++;
-      if(meta > 0 && !regs.length && d < hoje) faltas++;
-      if(regs.length || (meta > 0 && d <= hoje)) linhas.push({ a, regs, cc, meta, p });
+      if(meta > 0 && !regs.length && d < hoje && temDiasFixos(a)) faltas++;
+      if(regs.length || (meta > 0 && d <= hoje && temDiasFixos(a))) linhas.push({ a, regs, cc, meta, p });
     });
     return { mins, vieram, prob, faltas, linhas };
   };
@@ -791,6 +791,7 @@ async function carregarFicha(id, silencioso){
 }
 
 // Números do mês aberto no calendário (até hoje, se for o mês atual)
+const temDiasFixos = a => !!(a && !a.por_demanda && a.dias_semana && a.dias_semana.length);
 function resumoMes(a, f){
   const hoje = hojeD(); const porDia = agruparPorDia(f.regs || []);
   const prim = f.mes, ult = new Date(prim.getFullYear(), prim.getMonth() + 1, 0);
@@ -800,7 +801,7 @@ function resumoMes(a, f){
     const k = chaveDia(d); const c = calcDia(porDia[k] || [], d < hoje); const meta = metaDia(a, d);
     const abd = ((f.abonos || {})[k] || []).reduce((s2, x) => s2 + +x.minutos, 0);
     devia += meta; trab += c.mins; ab += abd;
-    if(meta > 0 && !c.mins && !abd && d < hoje) faltas++;
+    if(meta > 0 && !c.mins && !abd && d < hoje && temDiasFixos(a)) faltas++;
   }
   return { devia, trab, ab, saldo: trab + ab - devia, faltas, ateHoje: fim === hoje, nome: MESES[prim.getMonth()] };
 }
@@ -834,7 +835,7 @@ function htmlCalendario(a, f, admin, nav){
     else if(ab > 0 && !(c.mot.length && !f.revisados.has(k))){ cls = 'abono'; h = c.mins ? fmtH(c.mins) + '+ab' : 'abono'; }
     else if(c.mot.length && !f.revisados.has(k)){ cls = 'inc'; h = c.mins ? fmtH(c.mins) : '?'; }
     else if(pausa && !regs.length){ cls = 'fer'; h = 'folga'; }
-    else if(meta > 0 && c.mins === 0 && !c.aberto){ cls = passado ? 'falta' : 'dever'; h = passado ? '0h' : ''; }
+    else if(meta > 0 && c.mins === 0 && !c.aberto){ if(temDiasFixos(a)){ cls = passado ? 'falta' : 'dever'; h = passado ? '0h' : ''; } }
     else if(c.mins > 0 && meta === 0){ cls = 'extra'; h = fmtH(c.mins); }
     else if(c.mins > 0){ cls = 'ok'; h = c.turnos && ehConservacao(a) ? `${c.turnos}×4h` : fmtH(c.mins); }
     else if(c.aberto){ cls = 'ok'; h = 'aberto'; }
