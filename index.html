@@ -1464,6 +1464,22 @@ body:not(.pode-editar-form) .so-adm-secretaria{display:none!important}
   body.lateral.menu-recolhido:not(.celular) #abasTopo:not(:hover) .conta-sair{display:none}
   body.lateral:not(.celular) #btnRecolherMenu{top:28px}
 }
+/* menu lateral: nada encolhe (antes os itens se espremiam e cortavam as letras); em telas baixas fica mais compacto e, se ainda faltar espaco, rola */
+@media (min-width:701px){
+  body.lateral:not(.celular) #abasTopo > *{flex-shrink:0}
+}
+/* menu apertado: o app vai diminuindo o espaçamento (nível 1 a 3) até tudo caber na altura da tela */
+body.lateral.menu-c1:not(.celular) #abasTopo{padding-top:14px;padding-bottom:12px;gap:1px}
+body.lateral.menu-c1:not(.celular) #abasTopo button{padding-top:6px;padding-bottom:6px}
+body.lateral.menu-c1:not(.celular) #abasTopo .grupo-titulo{padding-top:10px;padding-bottom:3px}
+body.lateral.menu-c2:not(.celular) #abasTopo button{padding-top:4px;padding-bottom:4px;font-size:14px;line-height:1.2}
+body.lateral.menu-c2:not(.celular) #abasTopo .grupo-titulo{padding-top:7px;padding-bottom:2px;font-size:12px}
+body.lateral.menu-c3:not(.celular) #abasTopo{padding-top:10px;padding-bottom:6px;gap:0}
+body.lateral.menu-c3:not(.celular) #abasTopo button{padding-top:2px;padding-bottom:2px;font-size:13.5px;min-height:0}
+body.lateral.menu-c3:not(.celular) #abasTopo .grupo-titulo{padding-top:5px;padding-bottom:1px;font-size:11.5px}
+body.lateral.menu-c3:not(.celular) .marca-lateral{padding-bottom:2px}
+body.lateral.menu-c3:not(.celular) .conta-lateral{padding-top:6px}
+
 @media (max-width:700px){ .conta-lateral{display:none} }
 /* tour guiado */
 #tourCamada{position:fixed;inset:0;z-index:9000}
@@ -4939,6 +4955,27 @@ function agruparMenuLateral(){
     abas.appendChild(c);
   }
   document.body.classList.add('lateral');
+  ajustarAlturaMenu();
+  if(!window._menuAlturaOuvindo){
+    window._menuAlturaOuvindo = true;
+    window.addEventListener('resize', ajustarAlturaMenu);
+    // roda de novo quando o menu aparece na tela (depois do login) ou muda de tamanho
+    try{ new ResizeObserver(() => ajustarAlturaMenu()).observe(abas); }catch(e){}
+  }
+}
+// Se os itens do menu não cabem na altura da janela, diminui o espaçamento aos poucos
+// (só no computador). Se nem no mais compacto couber, o menu rola.
+function ajustarAlturaMenu(){
+  const abas = document.getElementById('abasTopo');
+  const cls = document.body.classList;
+  cls.remove('menu-c1', 'menu-c2', 'menu-c3');
+  if(!abas || cls.contains('celular') || window.innerWidth <= 700) return;
+  for(const n of ['menu-c1', 'menu-c2', 'menu-c3']){
+    if(abas.scrollHeight <= abas.clientHeight + 1) break;
+    cls.remove('menu-c1', 'menu-c2', 'menu-c3'); cls.add(n);
+    if(n === 'menu-c3') cls.add('menu-c1', 'menu-c2');
+    else if(n === 'menu-c2') cls.add('menu-c1');
+  }
 }
 function alternarMenuLateral(){
   const r = document.body.classList.toggle('menu-recolhido');
