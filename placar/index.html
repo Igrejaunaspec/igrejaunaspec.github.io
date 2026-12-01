@@ -1,0 +1,663 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#121723">
+<title>Placar · Igreja UNASP EC</title>
+<link rel="icon" href="/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;600;700;800;900&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<style>
+:root{
+  --lar:#D45114; --lar2:#EB6B1C; --azul:#212F4C; --azul2:#2C3D63; --esc:#121723; --esc2:#1B2232;
+  --branco:#fff; --cinza:#8A93A6;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{font-family:Poppins,system-ui,sans-serif;background:var(--esc);color:#fff;-webkit-tap-highlight-color:transparent}
+button{font-family:inherit;cursor:pointer;border:0;color:inherit;background:none}
+input,select{font-family:inherit}
+.pg{display:none}
+.pg.on{display:block}
+
+/* textura de bolinhas igual à arte */
+.tx{background-image:radial-gradient(circle at center, rgba(255,255,255,.10) 0 36%, transparent 38%);background-size:22px 22px}
+.c-lar{background-color:var(--lar)}
+.c-azul{background-color:var(--azul)}
+.c-esc{background-color:var(--esc)}
+
+/* ================= INÍCIO ================= */
+#inicio{min-height:100%;padding:40px 20px;display:none}
+#inicio.on{display:flex;align-items:center;justify-content:center}
+.ini{width:100%;max-width:440px;text-align:center}
+.ini h1{font-weight:900;font-size:34px;letter-spacing:.5px;line-height:1.1}
+.ini h1 b{color:var(--lar2)}
+.ini p{color:var(--cinza);margin:10px 0 28px;font-size:15px}
+.ini .op{display:block;width:100%;text-align:left;padding:18px 20px;border-radius:14px;margin-bottom:14px;font-weight:800;font-size:19px}
+.ini .op small{display:block;font-weight:500;font-size:13px;opacity:.85;margin-top:2px}
+.ini .campo{display:flex;gap:8px;margin-top:6px}
+.ini input{flex:1;min-width:0;background:var(--esc2);border:2px solid #2b3447;color:#fff;border-radius:12px;padding:14px;font-size:20px;font-weight:800;text-transform:uppercase;letter-spacing:3px;text-align:center}
+.ini .ir{background:var(--azul2);padding:0 18px;border-radius:12px;font-weight:800}
+.ini .sep{color:var(--cinza);font-size:13px;margin:22px 0 8px}
+
+/* ================= TELA (o que vai para o vídeo) ================= */
+#tela{position:fixed;inset:0;overflow:hidden}
+body.f-transp,body.f-transp #tela{background:transparent}
+body.f-verde #tela{background:#00B140}
+body.f-preto #tela{background:#000}
+body.f-azul #tela{background:#0047BB}
+#palco{position:absolute;left:50%;top:50%;width:1920px;height:1080px;transform-origin:center center;transform:translate(-50%,-50%)}
+
+/* faixa de baixo: individuais | placar | individuais */
+#faixa{position:absolute;left:50%;bottom:96px;transform:translateX(-50%);display:flex;align-items:flex-end;gap:34px}
+.vis{transition:opacity .45s ease, transform .55s cubic-bezier(.2,.9,.25,1.2)}
+.esc-off{opacity:0;transform:translateY(40px)}
+
+/* placar central */
+.pl{position:relative;padding-top:30px;padding-bottom:44px}
+.pl-tag{position:absolute;top:0;left:50%;transform:translateX(-50%);background:#fff;color:var(--esc);font-weight:800;font-size:19px;letter-spacing:.5px;padding:4px 16px 3px;z-index:3;white-space:nowrap}
+.pl-tag:before{content:"";position:absolute;left:-12px;top:-6px;width:calc(100% + 12px);height:6px;background:var(--esc)}
+.pl-tag:after{content:"";position:absolute;left:-12px;top:-6px;width:6px;height:26px;background:var(--esc)}
+.pl-row{display:flex;align-items:stretch;position:relative;z-index:2}
+.pl-box{position:relative;min-width:226px;height:146px;padding:0 22px;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:104px;line-height:1;letter-spacing:-2px;color:#fff}
+.pl-box span{display:block;transform:translateY(5px)}
+.pl-x{width:62px;background:var(--esc);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:46px;margin-bottom:-36px;padding-bottom:28px}
+.pl-names{position:absolute;left:0;right:0;bottom:0;display:flex;justify-content:space-between;z-index:3}
+.pl-name{position:relative;background:#fff;color:var(--esc);font-weight:800;font-size:22px;padding:6px 18px 5px;white-space:nowrap}
+.pl-name span{display:block;max-width:280px;overflow:hidden;text-overflow:ellipsis}
+.pl-name.l{margin-left:-6px}
+.pl-name.r{margin-right:-6px}
+.pl-name:after{content:"";position:absolute;bottom:-8px;height:6px;width:calc(100% + 54px);background:var(--esc)}
+.pl-name.l:after{right:0}
+.pl-name.r:after{left:0}
+.pl-name:before{content:"";position:absolute;bottom:-8px;width:6px;height:28px;background:var(--esc)}
+.pl-name.l:before{left:-54px}
+.pl-name.r:before{right:-54px}
+.bump{animation:bump .5s ease}
+@keyframes bump{0%{transform:scale(1)}35%{transform:scale(1.07)}100%{transform:scale(1)}}
+
+/* aviso de pontos (+30) */
+.pop{letter-spacing:0;position:absolute;left:50%;bottom:calc(100% + 46px);transform:translate(-50%,0);pointer-events:none;text-align:center;white-space:nowrap;opacity:0}
+.pop.vai{animation:pop 2.6s cubic-bezier(.2,.9,.25,1) forwards}
+.pop b{display:inline-block;font-weight:900;font-size:64px;line-height:1;color:#fff;padding:8px 22px 4px;background:var(--esc)}
+.pop small{display:block;margin:0 auto;width:max-content;font-weight:800;font-size:22px;background:#fff;color:var(--esc);padding:3px 14px}
+.pop.neg b{background:#5a1010}
+@keyframes pop{0%{opacity:0;transform:translate(-50%,30px) scale(.7)}12%{opacity:1;transform:translate(-50%,-30px) scale(1.06)}20%{transform:translate(-50%,-26px) scale(1)}80%{opacity:1;transform:translate(-50%,-40px)}100%{opacity:0;transform:translate(-50%,-70px)}}
+
+/* individuais */
+.ind{width:380px;display:flex;flex-direction:column;gap:10px;margin-bottom:44px}
+.ir{display:flex;align-items:stretch;height:62px;position:relative}
+.ir-n{flex:1;display:flex;align-items:center;padding:0 20px;font-weight:800;font-size:27px;text-transform:uppercase;color:#fff;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.ir-p{min-width:96px;display:flex;align-items:center;justify-content:center;background:#fff;color:var(--esc);font-weight:900;font-size:36px;padding:0 12px}
+.ind.l .ir{flex-direction:row}
+.ind.r .ir{flex-direction:row-reverse}
+.ind.r .ir-n{justify-content:flex-end}
+.ir:after{content:"";position:absolute;bottom:-6px;height:6px;width:70%;background:var(--esc)}
+.ind.l .ir:after{left:10px}
+.ind.r .ir:after{right:10px}
+.ir-p.bump{animation:bump .5s ease}
+
+/* time vencedor */
+#venc{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);text-align:center;pointer-events:none}
+#venc.esc-off{transform:translate(-50%,-50%) scale(.6);opacity:0}
+#venc.vis{transition:opacity .5s ease, transform .7s cubic-bezier(.2,1,.3,1.25)}
+.v-tag{display:inline-block;background:#fff;color:var(--esc);font-weight:900;font-size:46px;letter-spacing:1px;padding:8px 34px 4px;position:relative;z-index:2;margin-bottom:-14px}
+.v-tag:before{content:"";position:absolute;left:-16px;top:-10px;width:calc(100% + 16px);height:10px;background:var(--esc)}
+.v-tag:after{content:"";position:absolute;left:-16px;top:-10px;width:10px;height:44px;background:var(--esc)}
+.v-bar{position:relative;overflow:hidden;padding:34px 90px 24px;font-weight:900;font-size:150px;line-height:1;color:#fff;white-space:nowrap;box-shadow:18px 18px 0 var(--esc)}
+.v-bar:after{content:"";position:absolute;top:0;bottom:0;width:180px;left:-260px;background:linear-gradient(100deg,transparent,rgba(255,255,255,.35),transparent);transform:skewX(-18deg);animation:brilho 3.2s ease-in-out infinite 0.8s}
+@keyframes brilho{0%{left:-260px}55%,100%{left:120%}}
+.v-pts{display:inline-block;margin-top:34px;background:var(--esc);color:#fff;font-weight:800;font-size:48px;padding:10px 34px 6px}
+.v-pts b{font-weight:900}
+
+/* status (só aparece mexendo o mouse) */
+#tStatus{position:fixed;left:14px;top:12px;z-index:9;background:rgba(10,14,22,.85);color:#fff;font:600 13px Poppins,sans-serif;padding:8px 12px;border-radius:10px;opacity:0;transition:opacity .4s;pointer-events:none}
+#tStatus.ver{opacity:1}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#e24b4b;margin-right:7px;vertical-align:1px}
+.dot.on{background:#33c46b}
+
+/* ================= CONTROLE ================= */
+#controle{min-height:100%;padding:0 0 110px}
+.c-top{position:sticky;top:0;z-index:5;background:rgba(18,23,35,.96);backdrop-filter:blur(8px);border-bottom:1px solid #232b3d;padding:10px 14px calc(10px);padding-top:max(10px, env(safe-area-inset-top))}
+.c-top .l1{display:flex;align-items:center;gap:10px}
+.c-top h2{font-weight:900;font-size:20px;flex:1}
+.c-top h2 b{color:var(--lar2)}
+.sala{background:var(--esc2);border:1px solid #2b3447;border-radius:10px;padding:5px 10px;font-weight:800;letter-spacing:2px;font-size:15px}
+.cst{font-size:12px;color:var(--cinza);margin-top:4px}
+.mostrar{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;padding:12px 14px 4px}
+.tg{background:var(--esc2);border:2px solid #2b3447;border-radius:12px;padding:10px 6px;font-weight:800;font-size:14px;line-height:1.15;text-align:center}
+.tg small{display:block;font-weight:600;font-size:11px;color:var(--cinza);margin-top:2px}
+.tg.on{border-color:#33c46b;background:#13301f}
+.tg.on small{color:#7fe0a5}
+.vsel{display:flex;gap:6px;padding:6px 14px 0}
+.vsel button{flex:1;background:var(--esc2);border:1px solid #2b3447;border-radius:9px;padding:7px 4px;font-size:12px;font-weight:700;color:var(--cinza)}
+.vsel button.on{color:#fff;border-color:#fff}
+.vsel.esconde{display:none}
+
+.times{display:grid;grid-template-columns:1fr;gap:14px;padding:12px 14px}
+@media(min-width:820px){.times{grid-template-columns:1fr 1fr}}
+.tc{border-radius:16px;overflow:hidden;background:var(--esc2);border:1px solid #262f43}
+.tc-h{display:flex;align-items:center;gap:10px;padding:12px 16px}
+.tc-h .nm{flex:1;font-weight:900;font-size:19px;text-transform:uppercase;line-height:1.1}
+.tc-h .tot{font-weight:900;font-size:44px;line-height:1;background:rgba(0,0,0,.25);padding:6px 14px 2px;border-radius:10px;min-width:92px;text-align:center}
+.jr{padding:12px 14px;border-top:1px solid #262f43}
+.jr .l1{display:flex;align-items:center;gap:10px;margin-bottom:9px}
+.jr .nm{flex:1;font-weight:800;font-size:17px;text-transform:uppercase}
+.jr .nm small{font-weight:600;font-size:12px;color:var(--cinza);text-transform:none;display:block}
+.jr .pt{font-weight:900;font-size:26px;min-width:60px;text-align:right}
+.chips{display:flex;flex-wrap:wrap;gap:7px}
+.chip{flex:1 0 calc(25% - 7px);min-width:58px;padding:11px 4px;border-radius:10px;font-weight:800;font-size:17px;background:#2a3348;transition:transform .08s}
+.chip:active{transform:scale(.94)}
+.tc.lar .chip.add{background:var(--lar)}
+.tc.azul .chip.add{background:var(--azul2)}
+.chip.mais{background:#3a4459;font-size:15px}
+.c-bot{position:fixed;left:0;right:0;bottom:0;z-index:6;display:flex;gap:10px;padding:12px 14px;padding-bottom:max(12px, env(safe-area-inset-bottom));background:rgba(18,23,35,.97);border-top:1px solid #232b3d}
+.c-bot button{flex:1;padding:14px;border-radius:12px;font-weight:800;font-size:15px;background:var(--esc2);border:1px solid #2b3447}
+.c-bot .desf{background:#3b2a12;border-color:#6b4a1e}
+.ult{padding:2px 14px 0;font-size:13px;color:var(--cinza);min-height:18px}
+
+/* janelas */
+.jan{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.6);display:none;align-items:flex-end;justify-content:center}
+.jan.on{display:flex}
+.jan .cx{width:100%;max-width:560px;max-height:92vh;overflow:auto;background:var(--esc2);border-radius:18px 18px 0 0;padding:18px 18px max(18px, env(safe-area-inset-bottom))}
+@media(min-width:600px){.jan{align-items:center}.jan .cx{border-radius:18px}}
+.cx h3{font-weight:900;font-size:19px;margin-bottom:4px}
+.cx .sub{color:var(--cinza);font-size:13px;margin-bottom:14px}
+.cx label{display:block;font-size:12px;font-weight:700;color:var(--cinza);margin:14px 0 5px;text-transform:uppercase;letter-spacing:.5px}
+.cx input,.cx select{width:100%;background:var(--esc);border:1px solid #2f3a52;color:#fff;border-radius:10px;padding:12px;font-size:16px;font-weight:600}
+.cx .big{font-size:34px;font-weight:900;text-align:center}
+.lin{display:flex;gap:8px;margin-top:8px}
+.lin input{flex:1}
+.bt{padding:13px 16px;border-radius:11px;font-weight:800;font-size:15px;background:#2a3348}
+.bt.ok{background:#1f7a45}
+.bt.lar{background:var(--lar)}
+.bt.az{background:var(--azul2)}
+.bt.perigo{background:#6e1f1f}
+.bt.x{background:#3a2020;padding:0 14px}
+.bts{display:flex;gap:8px;margin-top:16px;flex-wrap:wrap}
+.bts .bt{flex:1}
+.link{background:var(--esc);border:1px dashed #3a4662;border-radius:10px;padding:10px;font-size:13px;word-break:break-all;margin-top:6px;color:#cfd6e4}
+.dica{font-size:12.5px;color:var(--cinza);margin-top:6px;line-height:1.45}
+.toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#fff;color:var(--esc);font-weight:700;padding:10px 16px;border-radius:10px;z-index:40;opacity:0;transition:opacity .3s;pointer-events:none}
+.toast.on{opacity:1}
+</style>
+</head>
+<body>
+
+<!-- ============ INÍCIO ============ -->
+<div id="inicio" class="pg">
+  <div class="ini">
+    <h1>PLACAR <b>AO VIVO</b></h1>
+    <p>Uma pessoa marca os pontos; a tela do placar atualiza sozinha em outro lugar.</p>
+    <button class="op tx c-lar" id="bCtrl">Vou marcar os pontos<small>Abre o controle (celular, iPad ou computador)</small></button>
+    <button class="op tx c-azul" id="bTela">Esta é a tela do placar<small>Abre a imagem que vai para o vídeo / telão</small></button>
+    <div class="sep">Código da sala (o mesmo nos dois lugares)</div>
+    <div class="campo"><input id="iCod" maxlength="8" placeholder="EX: K7QM4" autocomplete="off" autocapitalize="characters"></div>
+  </div>
+</div>
+
+<!-- ============ TELA ============ -->
+<div id="tela" class="pg">
+  <div id="tStatus"><span class="dot" id="tDot"></span><span id="tTxt">Conectando…</span></div>
+  <div id="palco">
+    <div id="faixa">
+      <div class="ind l vis esc-off" id="ind0"></div>
+      <div class="pl vis" id="pl">
+        <div class="pl-tag">PONTUAÇÃO</div>
+        <div class="pl-row">
+          <div class="pl-box tx c-lar" id="box0"><span id="s0">0</span><div class="pop" id="pop0"></div></div>
+          <div class="pl-x">x</div>
+          <div class="pl-box tx c-azul" id="box1"><span id="s1">0</span><div class="pop" id="pop1"></div></div>
+        </div>
+        <div class="pl-names">
+          <div class="pl-name l"><span id="n0">TIME LARANJA</span></div>
+          <div class="pl-name r"><span id="n1">TIME AZUL</span></div>
+        </div>
+      </div>
+      <div class="ind r vis esc-off" id="ind1"></div>
+    </div>
+    <div id="venc" class="vis esc-off">
+      <div class="v-tag">TIME VENCEDOR</div>
+      <div class="v-bar tx c-lar" id="vBar">TIME LARANJA</div>
+      <div class="v-pts"><b id="vPts">0</b> PONTOS</div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ CONTROLE ============ -->
+<div id="controle" class="pg">
+  <div class="c-top">
+    <div class="l1"><h2>PLACAR <b>·</b> CONTROLE</h2><span class="sala" id="cSala">—</span></div>
+    <div class="cst"><span class="dot" id="cDot"></span><span id="cTxt">Conectando…</span></div>
+  </div>
+  <div class="mostrar">
+    <button class="tg" id="tgPl">Placar<small>—</small></button>
+    <button class="tg" id="tgInd">Individual<small>—</small></button>
+    <button class="tg" id="tgV">Vencedor<small>—</small></button>
+  </div>
+  <div class="vsel" id="vSel">
+    <button data-v="auto">Quem tem mais pontos</button>
+    <button data-v="0" id="vs0">Laranja</button>
+    <button data-v="1" id="vs1">Azul</button>
+  </div>
+  <div class="ult" id="cUlt"></div>
+  <div class="times" id="cTimes"></div>
+  <div class="c-bot">
+    <button class="desf" id="bDesf">↶ Desfazer</button>
+    <button id="bCfg">⚙ Ajustes e link da tela</button>
+  </div>
+</div>
+
+<!-- janela: outro valor -->
+<div class="jan" id="jVal"><div class="cx">
+  <h3 id="jvT">Outro valor</h3>
+  <div class="sub" id="jvS"></div>
+  <input type="number" inputmode="numeric" class="big" id="jvN" placeholder="0">
+  <div class="bts">
+    <button class="bt ok" id="jvMais">+ Somar</button>
+    <button class="bt perigo" id="jvMenos">− Tirar</button>
+  </div>
+  <div class="bts">
+    <button class="bt" id="jvDef">Deixar exatamente este total</button>
+  </div>
+  <div class="bts"><button class="bt" data-fecha>Cancelar</button></div>
+</div></div>
+
+<!-- janela: ajustes -->
+<div class="jan" id="jCfg"><div class="cx">
+  <h3>Ajustes</h3>
+  <div class="sub">Nomes, jogadores, valores dos botões e o link da tela.</div>
+
+  <label>Link da tela do placar</label>
+  <select id="cfFundo">
+    <option value="verde">Fundo verde (para recortar no ATEM / chroma key)</option>
+    <option value="transp">Fundo transparente (OBS / vMix / ProPresenter)</option>
+    <option value="preto">Fundo preto</option>
+  </select>
+  <div class="link" id="cfLink"></div>
+  <div class="bts"><button class="bt az" id="cfCopia">Copiar link da tela</button><button class="bt" id="cfAbre">Abrir aqui</button></div>
+  <div class="dica">Abra esse link no computador que vai mandar a imagem. Clique duas vezes na tela para ficar em tela cheia.</div>
+
+  <div id="cfTimes"></div>
+
+  <label>Valores dos botões rápidos</label>
+  <input id="cfVals" placeholder="10, 20, 25, 30, 40, 50">
+  <div class="dica">Separe por vírgula. Use número negativo (ex.: -10) para um botão de tirar pontos.</div>
+
+  <div class="bts"><button class="bt ok" id="cfSalva">Salvar</button><button class="bt" data-fecha>Fechar</button></div>
+
+  <label>Começar um jogo novo</label>
+  <div class="bts"><button class="bt perigo" id="cfZera">Zerar todos os pontos</button></div>
+</div></div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* ======================================================================
+   PLACAR AO VIVO — igrejaunaspec.com/placar
+   ----------------------------------------------------------------------
+   Duas partes na mesma página:
+     ?controle=CODIGO  -> quem marca os pontos (celular / iPad / PC)
+     ?tela=CODIGO      -> a imagem do placar (vai para o vídeo / telão)
+                          &fundo=verde | transp | preto
+   Os aparelhos conversam por um canal do Supabase Realtime (Broadcast)
+   do projeto do app, chamado "placar-<codigo>". Não usa tabela no banco.
+   Mensagens:
+     "estado" -> o placar inteiro (cada um fica com o mais novo, campo v)
+     "pedir"  -> quem acabou de abrir pede o placar atual
+     "oi"     -> aviso de "estou aqui" a cada 5 s (para contar as telas)
+   Cada aparelho também guarda o placar no próprio navegador, então se a
+   internet cair, a tela continua mostrando o último placar.
+====================================================================== */
+var SUPABASE_URL = "https://sxzvdnwytbdhycwzbxji.supabase.co";
+var SUPABASE_KEY = "sb_publishable_6rOzgGXVgobnNb-sy4rx9A_SGjR3v0r";
+
+var $ = function(id){ return document.getElementById(id); };
+function ler(k, d){ try{ var v = localStorage.getItem("placar_"+k); return v==null ? d : JSON.parse(v); }catch(e){ return d; } }
+function guardar(k, v){ try{ localStorage.setItem("placar_"+k, JSON.stringify(v)); }catch(e){} }
+function uid(){ return Math.random().toString(36).slice(2, 9); }
+function esc(s){ return String(s==null?"":s).replace(/[&<>"']/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
+function novoCodigo(){ var a = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789", s = ""; for(var i=0;i<5;i++) s += a[Math.floor(Math.random()*a.length)]; return s; }
+function limpaCod(s){ return String(s||"").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8); }
+function toast(t){ var el = $("toast"); el.textContent = t; el.classList.add("on"); clearTimeout(el._t); el._t = setTimeout(function(){ el.classList.remove("on"); }, 1800); }
+
+/* ---------- o placar ---------- */
+function estadoPadrao(){
+  return {
+    v: 0,
+    times: [
+      { nome:"TIME LARANJA", extra:0, jog:[ {id:uid(), nome:"RAYSSA", pts:0}, {id:uid(), nome:"VINI", pts:0} ] },
+      { nome:"TIME AZUL",    extra:0, jog:[ {id:uid(), nome:"BIAZINHA", pts:0}, {id:uid(), nome:"PAVAN", pts:0} ] }
+    ],
+    mostrar: { placar:true, ind:false, venc:false },
+    venc: "auto",
+    ultimo: null,
+    hist: [],
+    valores: [10, 20, 25, 30, 40, 50]
+  };
+}
+function total(t){ return (t.extra||0) + t.jog.reduce(function(a, j){ return a + (j.pts||0); }, 0); }
+function vencedor(e){
+  if(e.venc === "0" || e.venc === 0) return 0;
+  if(e.venc === "1" || e.venc === 1) return 1;
+  var a = total(e.times[0]), b = total(e.times[1]);
+  return a > b ? 0 : b > a ? 1 : -1; // -1 = empate
+}
+
+var papel = null, sala = null, est = null, room = null, conectado = false;
+var vistos = {}; // outros aparelhos: id -> {papel, em}
+var meuId = uid();
+
+/* ---------- canal ao vivo (Supabase Realtime) ---------- */
+function criarSala(codigo, aoMsg, aoConex){
+  var cli = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth:{ persistSession:false, autoRefreshToken:false } });
+  var ch = null, on = false;
+  function liga(){
+    var meu = ch = cli.channel("placar-" + codigo, { config:{ broadcast:{ self:false, ack:false } } });
+    ch.on("broadcast", { event:"*" }, function(m){ try{ aoMsg(m.event, m.payload || {}); }catch(e){ console.error(e); } });
+    ch.subscribe(function(st){
+      if(meu !== ch) return;
+      on = st === "SUBSCRIBED";
+      aoConex(on);
+      if(st === "CHANNEL_ERROR" || st === "TIMED_OUT" || st === "CLOSED"){
+        var velho = ch; ch = null;
+        setTimeout(function(){ try{ cli.removeChannel(velho); }catch(e){} liga(); }, 3000);
+      }
+    });
+  }
+  liga();
+  return { send: function(ev, p){ if(ch && on) ch.send({ type:"broadcast", event:ev, payload:p }).catch(function(){}); } };
+}
+
+function ligar(){
+  est = ler("est_" + sala, null) || estadoPadrao();
+  if(!window.supabase){ conectado = false; mostraStatus(); return; }
+  room = criarSala(sala, recebe, function(on){
+    conectado = on; mostraStatus();
+    if(on){ room.send("pedir", { de:meuId, papel:papel }); room.send("oi", { de:meuId, papel:papel }); }
+  });
+  setInterval(function(){ room.send("oi", { de:meuId, papel:papel }); mostraStatus(); }, 5000);
+  if(papel === "controle") setInterval(function(){ if(est.v) room.send("estado", { de:meuId, est:est }); }, 15000);
+}
+function recebe(ev, p){
+  if(p.de) vistos[p.de] = { papel:p.papel, em:Date.now() };
+  if(ev === "estado" && p.est && p.est.times){
+    if((p.est.v||0) > (est.v||0)){ est = p.est; guardar("est_" + sala, est); desenha(); }
+  } else if(ev === "pedir"){
+    if(p.de) vistos[p.de] = { papel:p.papel, em:Date.now() };
+    if(est.v && (papel === "controle" || p.papel === "controle")) room.send("estado", { de:meuId, est:est });
+  }
+  mostraStatus();
+}
+function contaVistos(qual){
+  var n = 0, agora = Date.now();
+  Object.keys(vistos).forEach(function(k){ if(agora - vistos[k].em > 13000) delete vistos[k]; else if(vistos[k].papel === qual) n++; });
+  return n;
+}
+function mostraStatus(){
+  if(papel === "tela"){
+    $("tDot").classList.toggle("on", conectado);
+    $("tTxt").textContent = conectado ? ("Sala " + sala + " · conectado") : ("Sala " + sala + " · sem conexão (mostrando o último placar)");
+  } else if(papel === "controle"){
+    var t = contaVistos("tela"), c = contaVistos("controle");
+    $("cDot").classList.toggle("on", conectado);
+    $("cTxt").textContent = !conectado ? "Sem conexão — os pontos ficam guardados e vão quando voltar" :
+      (t ? (t === 1 ? "1 tela recebendo o placar" : t + " telas recebendo o placar") : "Nenhuma tela aberta ainda") +
+      (c ? " · mais " + c + " controle" + (c > 1 ? "s" : "") : "");
+  }
+}
+function desenha(){ if(papel === "tela") desenhaTela(); else desenhaControle(); }
+
+/* ====================================================================
+   TELA
+==================================================================== */
+var primeiraVez = true, ultimoVisto = null;
+function escala(){
+  var s = Math.min(innerWidth / 1920, innerHeight / 1080);
+  $("palco").style.transform = "translate(-50%,-50%) scale(" + s + ")";
+}
+function conta(el, alvo){
+  var de = Number(el.getAttribute("data-v") || 0);
+  el.setAttribute("data-v", alvo);
+  if(de === alvo || primeiraVez){ el.textContent = alvo; return; }
+  var t0 = performance.now(), d = 750;
+  cancelAnimationFrame(el._raf);
+  (function passo(now){
+    var k = Math.min(1, (now - t0) / d); k = 1 - Math.pow(1 - k, 3);
+    el.textContent = Math.round(de + (alvo - de) * k);
+    if(k < 1) el._raf = requestAnimationFrame(passo);
+  })(t0);
+  var cx = el.parentElement; cx.classList.remove("bump"); void cx.offsetWidth; cx.classList.add("bump");
+}
+function desenhaTela(){
+  var e = est, m = e.mostrar || {};
+  [0, 1].forEach(function(i){
+    var t = e.times[i];
+    conta($("s" + i), total(t));
+    $("n" + i).textContent = t.nome;
+    var box = $("ind" + i), html = "";
+    t.jog.forEach(function(j){
+      html += '<div class="ir"><div class="ir-n tx ' + (i ? "c-azul" : "c-lar") + '">' + esc(j.nome) + '</div><div class="ir-p" data-id="' + j.id + '">' + (j.pts||0) + '</div></div>';
+    });
+    // só refaz se mudou a lista de jogadores (para a animação dos números funcionar)
+    var chave = t.jog.map(function(j){ return j.id + ":" + j.nome; }).join("|");
+    if(box._chave !== chave){ box.innerHTML = html; box._chave = chave; }
+    else t.jog.forEach(function(j){
+      var p = box.querySelector('[data-id="' + j.id + '"]');
+      if(p && Number(p.textContent) !== (j.pts||0)){ p.textContent = j.pts||0; p.classList.remove("bump"); void p.offsetWidth; p.classList.add("bump"); }
+    });
+  });
+  var vendo = !!m.venc;
+  $("pl").classList.toggle("esc-off", !m.placar || vendo);
+  $("ind0").classList.toggle("esc-off", !m.ind || vendo);
+  $("ind1").classList.toggle("esc-off", !m.ind || vendo);
+  // vencedor
+  var w = vencedor(e), bar = $("vBar");
+  bar.className = "v-bar tx " + (w === 0 ? "c-lar" : w === 1 ? "c-azul" : "c-esc");
+  bar.textContent = w === -1 ? "EMPATE" : e.times[w].nome;
+  $("vPts").textContent = w === -1 ? total(e.times[0]) : total(e.times[w]);
+  document.querySelector("#venc .v-tag").textContent = w === -1 ? "RESULTADO" : "TIME VENCEDOR";
+  $("venc").classList.toggle("esc-off", !vendo);
+  // aviso +pontos
+  var u = e.ultimo;
+  if(u && u.t !== ultimoVisto && !primeiraVez && m.placar && !vendo){
+    var pop = $("pop" + u.ti);
+    pop.className = "pop" + (u.pts < 0 ? " neg" : "");
+    pop.innerHTML = "<b>" + (u.pts > 0 ? "+" : "") + u.pts + "</b><small>" + esc(u.nome) + "</small>";
+    void pop.offsetWidth; pop.classList.add("vai");
+  }
+  ultimoVisto = u ? u.t : null;
+  primeiraVez = false;
+}
+function iniciaTela(){
+  var q = new URLSearchParams(location.search), f = q.get("fundo") || "verde";
+  document.body.classList.add("f-" + (["verde","transp","preto","azul"].indexOf(f) >= 0 ? f : "verde"));
+  $("tela").classList.add("on");
+  escala(); addEventListener("resize", escala);
+  var tm;
+  addEventListener("mousemove", function(){ $("tStatus").classList.add("ver"); clearTimeout(tm); tm = setTimeout(function(){ $("tStatus").classList.remove("ver"); }, 2500); });
+  $("tStatus").classList.add("ver"); tm = setTimeout(function(){ $("tStatus").classList.remove("ver"); }, 5000);
+  addEventListener("dblclick", function(){ if(!document.fullscreenElement) document.documentElement.requestFullscreen().catch(function(){}); else document.exitFullscreen(); });
+  ligar(); desenhaTela();
+}
+
+/* ====================================================================
+   CONTROLE
+==================================================================== */
+function mudar(fn){
+  fn(est); est.v = Math.max(Date.now(), (est.v||0) + 1);
+  guardar("est_" + sala, est);
+  if(room) room.send("estado", { de:meuId, est:est });
+  desenhaControle();
+}
+function achaJog(ti, jid){ return est.times[ti].jog.filter(function(j){ return j.id === jid; })[0]; }
+function somar(ti, jid, pts){
+  pts = Math.round(Number(pts)); if(!pts) return;
+  mudar(function(e){
+    var t = e.times[ti], nome;
+    if(jid){ var j = achaJog(ti, jid); if(!j) return; j.pts = (j.pts||0) + pts; nome = j.nome; }
+    else { t.extra = (t.extra||0) + pts; nome = t.nome; }
+    e.hist.push({ ti:ti, jid:jid, pts:pts, nome:nome });
+    if(e.hist.length > 200) e.hist.shift();
+    e.ultimo = { t:Date.now(), ti:ti, nome:nome, pts:pts };
+  });
+  if(navigator.vibrate) navigator.vibrate(15);
+}
+function desfazer(){
+  var h = est.hist[est.hist.length - 1];
+  if(!h){ toast("Nada para desfazer"); return; }
+  mudar(function(e){
+    e.hist.pop();
+    var t = e.times[h.ti];
+    if(h.jid){ var j = achaJog(h.ti, h.jid); if(j) j.pts -= h.pts; } else t.extra -= h.pts;
+    e.ultimo = null;
+  });
+  toast("Desfeito: " + (h.pts > 0 ? "+" : "") + h.pts + " de " + h.nome);
+}
+function desenhaControle(){
+  var e = est, m = e.mostrar;
+  $("cSala").textContent = sala;
+  var tg = function(id, on, txtOn, txtOff){ var b = $(id); b.classList.toggle("on", !!on); b.querySelector("small").textContent = on ? txtOn : txtOff; };
+  tg("tgPl", m.placar, "Aparecendo", "Escondido");
+  tg("tgInd", m.ind, "Aparecendo", "Escondido");
+  tg("tgV", m.venc, "Aparecendo", "Escondido");
+  $("vSel").classList.toggle("esconde", !m.venc);
+  [].forEach.call($("vSel").children, function(b){ b.classList.toggle("on", String(e.venc) === b.getAttribute("data-v")); });
+  $("vs0").textContent = e.times[0].nome; $("vs1").textContent = e.times[1].nome;
+  var u = e.hist[e.hist.length - 1];
+  $("cUlt").textContent = u ? ("Último: " + (u.pts > 0 ? "+" : "") + u.pts + " para " + u.nome) : "";
+  var html = "";
+  e.times.forEach(function(t, ti){
+    var cls = ti ? "azul" : "lar";
+    html += '<div class="tc ' + cls + '"><div class="tc-h tx c-' + cls + '"><div class="nm">' + esc(t.nome) + '</div><div class="tot">' + total(t) + '</div></div>';
+    var linhas = t.jog.map(function(j){ return { id:j.id, nome:j.nome, pts:j.pts||0, sub:"" }; });
+    linhas.push({ id:"", nome:"Pontos do time", pts:t.extra||0, sub:"para o time todo, sem jogador" });
+    linhas.forEach(function(j){
+      html += '<div class="jr"><div class="l1"><div class="nm">' + esc(j.nome) + (j.sub ? "<small>" + j.sub + "</small>" : "") + '</div><div class="pt">' + j.pts + '</div></div><div class="chips">';
+      e.valores.forEach(function(v){
+        html += '<button class="chip' + (v > 0 ? " add" : "") + '" data-ti="' + ti + '" data-j="' + j.id + '" data-v="' + v + '">' + (v > 0 ? "+" : "") + v + '</button>';
+      });
+      html += '<button class="chip mais" data-ti="' + ti + '" data-j="' + j.id + '" data-outro="1">± outro</button></div></div>';
+    });
+    html += "</div>";
+  });
+  $("cTimes").innerHTML = html;
+}
+var jvAlvo = null;
+function abreValor(ti, jid){
+  jvAlvo = { ti:ti, jid:jid };
+  var j = jid ? achaJog(ti, jid) : null;
+  $("jvT").textContent = j ? j.nome : "Pontos do time";
+  $("jvS").textContent = est.times[ti].nome + " · agora tem " + (j ? (j.pts||0) : (est.times[ti].extra||0)) + " pontos";
+  $("jvN").value = "";
+  $("jVal").classList.add("on");
+  setTimeout(function(){ $("jvN").focus(); }, 60);
+}
+function fechaJanelas(){ $("jVal").classList.remove("on"); $("jCfg").classList.remove("on"); }
+function linkTela(){
+  return location.origin + location.pathname + "?tela=" + sala + "&fundo=" + $("cfFundo").value;
+}
+function abreCfg(){
+  $("cfFundo").value = ler("fundo", "verde");
+  $("cfLink").textContent = linkTela();
+  $("cfVals").value = est.valores.join(", ");
+  var html = "";
+  est.times.forEach(function(t, ti){
+    html += '<label>' + (ti ? "Time azul" : "Time laranja") + '</label><input data-tn="' + ti + '" value="' + esc(t.nome) + '">';
+    t.jog.forEach(function(j){
+      html += '<div class="lin"><input data-jn="' + ti + '" data-id="' + j.id + '" value="' + esc(j.nome) + '"><button class="bt x" data-rm="' + ti + '" data-id="' + j.id + '" title="Tirar">✕</button></div>';
+    });
+    html += '<div class="lin"><input data-novo="' + ti + '" placeholder="+ Nome de mais um jogador"></div>';
+  });
+  $("cfTimes").innerHTML = html;
+  $("jCfg").classList.add("on");
+}
+function salvaCfg(){
+  var vals = $("cfVals").value.split(/[,;\s]+/).map(Number).filter(function(n){ return isFinite(n) && n !== 0; }).map(Math.round);
+  mudar(function(e){
+    [].forEach.call(document.querySelectorAll("[data-tn]"), function(i){ var v = i.value.trim().toUpperCase(); if(v) e.times[+i.getAttribute("data-tn")].nome = v; });
+    [].forEach.call(document.querySelectorAll("[data-jn]"), function(i){ var j = achaJog(+i.getAttribute("data-jn"), i.getAttribute("data-id")); var v = i.value.trim().toUpperCase(); if(j && v) j.nome = v; });
+    [].forEach.call(document.querySelectorAll("[data-novo]"), function(i){ var v = i.value.trim().toUpperCase(); if(v) e.times[+i.getAttribute("data-novo")].jog.push({ id:uid(), nome:v, pts:0 }); });
+    if(vals.length) e.valores = vals.slice(0, 12);
+  });
+  guardar("fundo", $("cfFundo").value);
+  fechaJanelas(); toast("Salvo");
+}
+function iniciaControle(){
+  $("controle").classList.add("on");
+  ligar(); desenhaControle(); mostraStatus();
+  $("cTimes").addEventListener("click", function(ev){
+    var b = ev.target.closest(".chip"); if(!b) return;
+    var ti = +b.getAttribute("data-ti"), jid = b.getAttribute("data-j") || null;
+    if(b.getAttribute("data-outro")) abreValor(ti, jid); else somar(ti, jid, +b.getAttribute("data-v"));
+  });
+  $("tgPl").onclick = function(){ mudar(function(e){ e.mostrar.placar = !e.mostrar.placar; }); };
+  $("tgInd").onclick = function(){ mudar(function(e){ e.mostrar.ind = !e.mostrar.ind; }); };
+  $("tgV").onclick = function(){ mudar(function(e){ e.mostrar.venc = !e.mostrar.venc; }); };
+  $("vSel").onclick = function(ev){ var b = ev.target.closest("button"); if(b) mudar(function(e){ e.venc = b.getAttribute("data-v"); }); };
+  $("bDesf").onclick = desfazer;
+  $("bCfg").onclick = abreCfg;
+  [].forEach.call(document.querySelectorAll("[data-fecha]"), function(b){ b.onclick = fechaJanelas; });
+  [$("jVal"), $("jCfg")].forEach(function(j){ j.addEventListener("click", function(ev){ if(ev.target === j) fechaJanelas(); }); });
+  var num = function(){ return Math.abs(Math.round(Number($("jvN").value))) || 0; };
+  $("jvMais").onclick = function(){ var n = num(); if(n){ somar(jvAlvo.ti, jvAlvo.jid, n); fechaJanelas(); } };
+  $("jvMenos").onclick = function(){ var n = num(); if(n){ somar(jvAlvo.ti, jvAlvo.jid, -n); fechaJanelas(); } };
+  $("jvDef").onclick = function(){
+    var alvo = Math.round(Number($("jvN").value)); if(!isFinite(alvo) || $("jvN").value === "") return;
+    var j = jvAlvo.jid ? achaJog(jvAlvo.ti, jvAlvo.jid) : null;
+    var atual = j ? (j.pts||0) : (est.times[jvAlvo.ti].extra||0);
+    if(alvo !== atual) somar(jvAlvo.ti, jvAlvo.jid, alvo - atual);
+    fechaJanelas();
+  };
+  $("jvN").addEventListener("keydown", function(ev){ if(ev.key === "Enter") $("jvMais").click(); });
+  $("cfFundo").onchange = function(){ $("cfLink").textContent = linkTela(); guardar("fundo", $("cfFundo").value); };
+  $("cfCopia").onclick = function(){
+    var l = linkTela();
+    (navigator.clipboard ? navigator.clipboard.writeText(l) : Promise.reject()).then(function(){ toast("Link copiado"); }, function(){ prompt("Copie o link:", l); });
+  };
+  $("cfAbre").onclick = function(){ window.open(linkTela(), "_blank"); };
+  $("cfSalva").onclick = salvaCfg;
+  $("cfTimes").addEventListener("click", function(ev){
+    var b = ev.target.closest("[data-rm]"); if(!b) return;
+    var ti = +b.getAttribute("data-rm"), id = b.getAttribute("data-id"), j = achaJog(ti, id);
+    if(!j || !confirm("Tirar " + j.nome + " do " + est.times[ti].nome + "? Os pontos dele saem do total.")) return;
+    mudar(function(e){ e.times[ti].jog = e.times[ti].jog.filter(function(x){ return x.id !== id; }); e.hist = e.hist.filter(function(h){ return h.jid !== id; }); });
+    abreCfg();
+  });
+  $("cfZera").onclick = function(){
+    if(!confirm("Zerar os pontos dos dois times? Os nomes continuam.")) return;
+    mudar(function(e){ e.times.forEach(function(t){ t.extra = 0; t.jog.forEach(function(j){ j.pts = 0; }); }); e.hist = []; e.ultimo = null; e.mostrar.venc = false; });
+    fechaJanelas(); toast("Placar zerado");
+  };
+}
+
+/* ====================================================================
+   INÍCIO
+==================================================================== */
+function vai(p, cod){
+  papel = p; sala = cod;
+  guardar("ultimaSala", cod);
+  history.replaceState(null, "", location.pathname + "?" + (p === "tela" ? "tela=" : "controle=") + cod + (p === "tela" ? "&fundo=" + ler("fundo", "verde") : ""));
+  $("inicio").classList.remove("on");
+  if(p === "tela") iniciaTela(); else iniciaControle();
+}
+(function(){
+  var q = new URLSearchParams(location.search);
+  var t = limpaCod(q.get("tela")), c = limpaCod(q.get("controle"));
+  if(t){ papel = "tela"; sala = t; iniciaTela(); return; }
+  if(c){ papel = "controle"; sala = c; guardar("ultimaSala", c); iniciaControle(); return; }
+  $("inicio").classList.add("on");
+  $("iCod").value = ler("ultimaSala", "") || "";
+  $("bCtrl").onclick = function(){ vai("controle", limpaCod($("iCod").value) || novoCodigo()); };
+  $("bTela").onclick = function(){
+    var cod = limpaCod($("iCod").value);
+    if(!cod){ $("iCod").focus(); toast("Digite o código que aparece no controle"); return; }
+    vai("tela", cod);
+  };
+})();
+</script>
+</body>
+</html>
