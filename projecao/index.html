@@ -81,6 +81,9 @@ h2{font-size:12px;color:var(--mut);margin:14px 0 6px;font-weight:700}h2:first-ch
 .limpa button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 4px;font-weight:700;font-size:16px}
 .limpa small{font-size:11px;font-weight:400;color:var(--mut)}.limpa button.on small{color:#fff}
 .limpa .tudo{color:#ff8a8a}
+.fader{display:flex;align-items:center;gap:10px;margin-top:12px;padding:8px 10px;background:var(--p1);border:1px solid var(--ln);border-radius:8px}
+.fader label{font-weight:700;font-size:13px;white-space:nowrap}.fader label small{font-weight:400;color:var(--mut)}
+.fader input{flex:1;accent-color:var(--ouro)}.fader b{font-size:13px;min-width:46px;text-align:right}
 .limpa button.on{background:var(--verm);border-color:var(--verm)}
 .midias{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}
 .meio{display:grid;grid-template-rows:minmax(0,1fr) auto auto;border-right:1px solid var(--ln);min-height:0}
@@ -98,7 +101,11 @@ h2{font-size:12px;color:var(--mut);margin:14px 0 6px;font-weight:700}h2:first-ch
 body.arrastandoDiv{cursor:row-resize;user-select:none}
 .md .add{position:absolute;top:3px;left:3px;font-size:11px;background:#000b;border-radius:5px;padding:2px 6px;font-weight:700}
 .md{padding:0;border-radius:6px;overflow:hidden;aspect-ratio:16/9;position:relative;border:2px solid var(--ln);min-height:0}
-.md.on{border-color:var(--ouro)}.md>img,.md>video,.md>div{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.md.on{border-color:var(--ouro)}
+.md[draggable=true]{cursor:grab}.md.pegando{opacity:.35}
+.md.antes{box-shadow:-5px 0 0 -1px var(--ouro)}.md.depois{box-shadow:5px 0 0 -1px var(--ouro)}
+.bin.soltar{outline:2px dashed var(--ouro);outline-offset:-4px;background:#1a1710}
+.bin.soltar .binTop .dica:after{content:" — solte aqui para adicionar";color:var(--ouro);font-weight:700}.md>img,.md>video,.md>div{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .md span.nm{position:absolute;left:0;right:0;bottom:0;font-size:11px;background:#000a;padding:2px 4px;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .md .del{position:absolute;top:2px;right:2px;width:22px;height:22px;min-height:0;padding:0;border-radius:50%;background:#000b;border:0;font-size:12px;display:none}
 .md:hover .del{display:block}
@@ -176,7 +183,7 @@ body.saida .tela{position:fixed;inset:0;aspect-ratio:auto;border-radius:0}
    </div>
    <div class="divisor" id="divisor" role="separator" aria-orientation="horizontal" title="Arraste para cima ou para baixo para mudar o tamanho das músicas e das mídias. Dois cliques voltam ao normal."></div>
    <div class="bin" id="bin">
-    <div class="binTop"><b>Mídias</b><span class="dica">Clique para mostrar no telão (a letra fica por cima)</span>
+    <div class="binTop"><b>Mídias</b><span class="dica">Clique para mostrar no telão (a letra fica por cima). Arraste arquivos para cá ou arraste as mídias para mudar a ordem.</span>
      <input type="file" id="arq" accept="image/*,video/*" multiple hidden><button id="btnArq">+ Imagem ou vídeo</button></div>
     <div class="midias" id="midias"></div>
    </div>
@@ -190,6 +197,8 @@ body.saida .tela{position:fixed;inset:0;aspect-ratio:auto;border-radius:0}
      <button id="bBg" title="Limpar mídia (F)">▣<small>Mídia</small></button>
      <button id="bLogo" title="Tela do logo (L)">◎<small>Logo</small></button>
    </div>
+   <div class="fader"><label for="fader">Fader <small>(transição suave)</small></label>
+    <input type="range" id="fader" min="0" max="3" step="0.1" aria-describedby="faderVal"><b id="faderVal"></b></div>
    <h2>Próximo</h2><div class="tela" id="prox"></div>
   </section>
  </div>
@@ -282,15 +291,32 @@ function bgHTML(m){
   if(m.tipo === 'video') return `<video src="${esc(m.v)}" autoplay muted loop playsinline></video>`;
   return `<img src="${esc(m.v)}" alt="">`;
 }
-// pinta uma tela (camada do fundo só muda quando o fundo muda, para o vídeo não reiniciar)
+// pinta uma tela (camada do fundo só muda quando o fundo muda, para o vídeo não reiniciar).
+// q.fade = segundos do fader (transição suave); 0 = corte seco.
 function pintaTela(el, q){
-  let bg = el.querySelector(':scope>.bg'), tx = el.querySelector(':scope>.tx'), ld = el.querySelector(':scope>.ld');
-  if(!bg){ el.innerHTML = '<div class="bg"></div><div class="tx"></div><div class="ld hidden">Igreja UNASP EC</div>'; bg = el.firstChild; tx = bg.nextSibling; ld = tx.nextSibling; }
+  if(!el.querySelector(':scope>.ld')) el.innerHTML = '<div class="bg"></div><div class="tx"></div><div class="ld" style="opacity:0">Igreja UNASP EC</div>';
+  const ld = el.querySelector(':scope>.ld'), dur = Math.max(0, +q.fade || 0);
+  const troca = (velho, novo, antesDe) => {
+    el.insertBefore(novo, antesDe);
+    if(!dur || !velho){ if(velho) velho.remove(); return; }
+    novo.style.opacity = 0; novo.style.transition = velho.style.transition = `opacity ${dur}s ease`;
+    novo.getBoundingClientRect(); novo.style.opacity = 1;
+    velho.classList.add('sai'); velho.style.opacity = 0;
+    setTimeout(() => velho.remove(), dur * 1000 + 100);
+  };
+  const bg = el.querySelector(':scope>.bg:not(.sai)'), tx = el.querySelector(':scope>.tx:not(.sai)');
   const chave = q.logo || q.semFundo || !q.bg ? '' : (q.bg.tipo + '|' + q.bg.v);
-  if(bg.dataset.k !== chave){ bg.dataset.k = chave; bg.innerHTML = chave ? bgHTML(q.bg) : ''; }
+  if(!bg || bg.dataset.k !== chave){
+    const n = document.createElement('div'); n.className = 'bg'; n.dataset.k = chave; n.innerHTML = chave ? bgHTML(q.bg) : '';
+    troca(bg, n, el.querySelector(':scope>.tx'));
+  }
   const t = q.logo || q.semTexto ? '' : (q.txt || '');
-  if(tx.textContent !== t) tx.textContent = t;
-  ld.classList.toggle('hidden', !q.logo);
+  if(!tx || tx.textContent !== t){
+    const n = document.createElement('div'); n.className = 'tx'; n.textContent = t;
+    troca(tx, n, ld);
+  }
+  ld.style.transition = dur ? `opacity ${dur}s ease` : 'none';
+  ld.style.opacity = q.logo ? 1 : 0;
 }
 
 /* ---------- login (mesmo do app) ---------- */
@@ -389,11 +415,15 @@ function iniciarSaida(){
 /* =========================================================
    COMPUTADOR (operador)
    ========================================================= */
-const S = { songs:[], midias:[], lista:ler('lista', []), sel:0,
+const S = { songs:[], midias:[], lista:ler('lista', []), sel:0, fade:ler('fade', 0.5),
   vivo:{i:-1, s:-1, semTexto:false, semFundo:false, logo:true, fundo:ler('fundo', 'c-azul')} };
 let room = null, janelaTelao = null;
 
 const song = id => S.songs.find(x => x.id === id);
+// mídias na ordem que o operador arrumou (arrastando). A ordem fica guardada neste computador.
+const midiasOrdem = () => { const todas = FUNDOS.concat(S.midias), ord = ler('ordemMidias', []);
+  const pos = id => { const k = ord.indexOf(id); return k < 0 ? 1e6 : k; };
+  return todas.map((m, k) => [m, k]).sort((a, b) => (pos(a[0].id) - pos(b[0].id)) || (a[1] - b[1])).map(x => x[0]); };
 const midia = id => FUNDOS.find(x => x.id === id) || S.midias.find(x => x.id === id);
 const valido = it => it && (it.k === 's' ? !!song(it.id) : !!midia(it.id));
 const nomeIt = it => it.k === 's' ? (song(it.id) || {}).nome : ((midia(it.id) || {}).nome);
@@ -418,7 +448,7 @@ function limparTudo(){ Object.assign(S.vivo, {semTexto:true, semFundo:true, logo
 
 function telaVivo(){
   const v = S.vivo, sl = atual();
-  return {txt: sl ? sl.t : '', bg: midia(sl && sl.m ? sl.m : v.fundo) || null, semTexto:v.semTexto, semFundo:v.semFundo, logo:v.logo};
+  return {txt: sl ? sl.t : '', bg: midia(sl && sl.m ? sl.m : v.fundo) || null, semTexto:v.semTexto, semFundo:v.semFundo, logo:v.logo, fade:S.fade};
 }
 
 let ultimoEstado = '';
@@ -437,12 +467,12 @@ function pinta(){
   $('editar').classList.toggle('hidden', !it || it.k !== 's' || !song(it.id));
   $('grade').innerHTML = slides(it).map((x, k) => `<button class="sl ${S.sel===v.i && k===v.s ? 'vivo' : ''}" data-s="${k}"><div class="cap"><i style="background:${cor(x.g)}"></i>${esc(x.g)}</div><div class="tela" data-t="${k}"></div></button>`).join('');
   $('grade').querySelectorAll('[data-t]').forEach(el => { const x = slides(it)[+el.dataset.t]; pintaTela(el, {txt:x.t, bg:midia(x.m || v.fundo)}); });
-  $('midias').innerHTML = FUNDOS.concat(S.midias).map(m => `<button class="md ${m.id===v.fundo?'on':''}" data-m="${m.id}" title="${esc(m.nome)}">${bgHTML(m)}<span class="nm">${esc(m.nome)}</span><span class="add" data-lst="${m.id}" title="Pôr na lista do culto">+ lista</span>${m.tipo==='cor'?'':`<span class="del" data-del="${m.id}" title="Apagar">✕</span>`}</button>`).join('');
+  $('midias').innerHTML = midiasOrdem().map(m => `<button draggable="true" class="md ${m.id===v.fundo?'on':''}" data-m="${m.id}" title="${esc(m.nome)}">${bgHTML(m)}<span class="nm">${esc(m.nome)}</span><span class="add" data-lst="${m.id}" title="Pôr na lista do culto">+ lista</span>${m.tipo==='cor'?'':`<span class="del" data-del="${m.id}" title="Apagar">✕</span>`}</button>`).join('');
   guardar('lista', S.lista); guardar('fundo', v.fundo);
   // manda o estado para o iPad (só o que mudou)
   const cur = S.lista[v.i];
   const est = {lista:S.lista.map(x => ({n:nomeIt(x) || '', m:x.k === 'm'})), i:v.i, s:v.s, nome:cur ? nomeIt(cur) : '',
-    sl:slides(cur).map(x => ({g:x.g, t:x.t})), md:FUNDOS.concat(S.midias).map(m => ({id:m.id, n:m.nome})), f:v.fundo, q:{txt:q.txt, bg:q.bg && q.bg.tipo === 'cor' ? q.bg : {tipo:'cor', v:'#0c1a2c'}, semTexto:v.semTexto, semFundo:v.semFundo, logo:v.logo}};
+    sl:slides(cur).map(x => ({g:x.g, t:x.t})), md:midiasOrdem().map(m => ({id:m.id, n:m.nome})), f:v.fundo, q:{txt:q.txt, bg:q.bg && q.bg.tipo === 'cor' ? q.bg : {tipo:'cor', v:'#0c1a2c'}, semTexto:v.semTexto, semFundo:v.semFundo, logo:v.logo}};
   const j = JSON.stringify(est);
   if(room && j !== ultimoEstado){ ultimoEstado = j; room.emit('estado', est); }
 }
@@ -581,6 +611,36 @@ function iniciarMac(){
     pinta();
   };
   $('btnArq').onclick = () => $('arq').click();
+  { const f = $('fader'), mostra = () => { $('faderVal').textContent = S.fade ? S.fade.toFixed(1).replace('.', ',') + ' s' : 'corte'; };
+    f.value = S.fade; mostra();
+    f.oninput = () => { S.fade = Math.round(+f.value * 10) / 10; guardar('fade', S.fade); mostra(); }; }
+  // arrastar: mudar a ordem das mídias e soltar arquivos do computador na área de Mídias
+  { let pegando = null; const grade = $('midias'), area = $('bin');
+    const limpaMarcas = () => grade.querySelectorAll('.antes,.depois').forEach(x => x.classList.remove('antes', 'depois'));
+    const temArquivo = e => e.dataTransfer && [...e.dataTransfer.types].includes('Files');
+    grade.addEventListener('dragstart', e => { const d = e.target.closest('[data-m]'); if(!d) return;
+      pegando = d.dataset.m; d.classList.add('pegando'); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', pegando); });
+    grade.addEventListener('dragend', () => { pegando = null; limpaMarcas(); grade.querySelectorAll('.pegando').forEach(x => x.classList.remove('pegando')); });
+    grade.addEventListener('dragover', e => { if(!pegando) return; const d = e.target.closest('[data-m]'); e.preventDefault(); limpaMarcas();
+      if(d && d.dataset.m !== pegando){ const r = d.getBoundingClientRect(); d.classList.add(e.clientX < r.left + r.width / 2 ? 'antes' : 'depois'); } });
+    grade.addEventListener('drop', e => { if(!pegando) return; e.preventDefault(); e.stopPropagation();
+      const d = grade.querySelector('.antes,.depois'); const ids = midiasOrdem().map(m => m.id).filter(id => id !== pegando);
+      if(d){ let k = ids.indexOf(d.dataset.m); if(d.classList.contains('depois')) k++; ids.splice(k, 0, pegando); }
+      else ids.push(pegando);
+      guardar('ordemMidias', ids); pegando = null; limpaMarcas(); pinta(); });
+    let dentro = 0;
+    area.addEventListener('dragenter', e => { if(!temArquivo(e)) return; e.preventDefault(); dentro++; area.classList.add('soltar'); });
+    area.addEventListener('dragleave', e => { if(!temArquivo(e)) return; if(--dentro <= 0){ dentro = 0; area.classList.remove('soltar'); } });
+    area.addEventListener('dragover', e => { if(!temArquivo(e)) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; });
+    area.addEventListener('drop', e => { if(!temArquivo(e)) return; e.preventDefault(); dentro = 0; area.classList.remove('soltar');
+      const fs = [...e.dataTransfer.files].filter(f => /^(image|video)\//.test(f.type));
+      if(!fs.length) return toast('Só dá para adicionar imagens e vídeos.');
+      if(fs.length < e.dataTransfer.files.length) toast('Alguns arquivos não são imagem nem vídeo e ficaram de fora.');
+      midiasAdicionar(fs); });
+    // soltar arquivo fora da área não deve abrir o arquivo no navegador
+    window.addEventListener('dragover', e => { if(temArquivo(e)) e.preventDefault(); });
+    window.addEventListener('drop', e => { if(temArquivo(e)) e.preventDefault(); });
+  }
   $('arq').onchange = () => { midiasAdicionar([...$('arq').files]); $('arq').value = ''; };
   $('bTx').onclick = () => alterna('semTexto'); $('bBg').onclick = () => alterna('semFundo'); $('bLogo').onclick = () => alterna('logo'); $('bTudo').onclick = limparTudo;
   $('nova').onclick = () => abreEditor(null);
