@@ -464,7 +464,18 @@ window.ptCalCarregar = async () => {
   }catch(e){ toast(e.message, 'err'); }
   desenharAdmin();
 };
-window.ptCalAluno = id => { PT.cal.aluno = id; ptCalCarregar(); };
+window.ptCalAluno = id => { PT.cal.aluno = id; PT.cal.busca = ''; ptCalCarregar(); };
+window.ptCalSetor = v => { PT.cal.setor = v; if(PT.cal.aluno){ const a = PT.alunos.find(x => x.id === PT.cal.aluno); if(v && a && a.setor !== v) PT.cal.aluno = ''; } ptCalCarregar(); };
+function ptCalSugestoes(){
+  const c = PT.cal; const el = $('ptCalSug'); if(!el) return;
+  const t = (c.busca || '').trim().toLowerCase();
+  if(!t){ el.innerHTML = ''; return; }
+  const sem = x => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const lista = PT.alunos.filter(a => a.ativo && (!c.setor || a.setor === c.setor) && sem(a.nome || '').includes(sem(t))).slice(0, 8);
+  el.innerHTML = `<div style="border:1px solid var(--border);border-radius:10px;margin-top:6px;overflow:hidden;background:var(--panel)">${lista.length ? lista.map(a => `<button type="button" onclick="ptCalAluno('${esc(a.id)}')" style="display:block;width:100%;text-align:left;border:0;border-bottom:1px solid var(--border-soft);background:none;padding:11px 12px;font:inherit;font-size:15px;cursor:pointer;min-height:44px">${esc(a.nome)} <span class="pt-muted">· ${esc(nomeSetor(a.setor))}</span></button>`).join('') : '<div class="pt-muted" style="padding:11px 12px">Nenhum aluno com esse nome.</div>'}</div>`;
+}
+document.addEventListener('input', e => { if(e.target && e.target.id === 'ptCalBusca'){ PT.cal.busca = e.target.value; ptCalSugestoes(); } });
+document.addEventListener('keydown', e => { if(e.target && e.target.id === 'ptCalBusca' && e.key === 'Enter'){ const b = document.querySelector('#ptCalSug button'); if(b){ e.preventDefault(); b.click(); } } });
 window.ptCalSel = k => { PT.cal.diaSel = k; desenharAdmin(); };
 window.ptCalMes = n => {
   const c = PT.cal; c.mes = new Date(c.mes.getFullYear(), c.mes.getMonth() + n, 1);
@@ -473,9 +484,20 @@ window.ptCalMes = n => {
 };
 function htmlCalGeral(){
   const c = PT.cal; if(!c) return '<div class="card"><div class="vazio">Carregando...</div></div>';
-  const ativos = PT.alunos.filter(a => a.ativo);
-  const seletor = `<div class="card pt-filtros" style="margin-bottom:16px"><div class="field" style="flex:1 1 260px;margin:0"><label>Ver calendário de</label>
-    <select onchange="ptCalAluno(this.value)"><option value="">Todos os alunos (resumo do dia)</option>${ativos.map(a => `<option value="${esc(a.id)}" ${c.aluno === a.id ? 'selected' : ''}>${esc(a.nome)}</option>`).join('')}</select></div></div>`;
+  const ativos = PT.alunos.filter(a => a.ativo && (!c.setor || a.setor === c.setor));
+  const atual = c.aluno ? PT.alunos.find(x => x.id === c.aluno) : null;
+  const seletor = `<div class="card" style="margin-bottom:16px">
+    <div class="pt-filtros" style="margin:0">
+      <div class="field" style="flex:2 1 260px;margin:0;position:relative"><label>Buscar aluno</label>
+        <input type="text" id="ptCalBusca" placeholder="Digite o nome do aluno" autocomplete="off" value="${esc(c.busca || '')}">
+        <div id="ptCalSug"></div></div>
+      <div class="field" style="flex:1 1 180px;margin:0"><label>Setor</label>
+        <select onchange="ptCalSetor(this.value)"><option value="">Todos os setores</option>${(PT.config.setores || []).map(x => `<option value="${esc(x.id)}" ${c.setor === x.id ? 'selected' : ''}>${esc(x.nome)}</option>`).join('')}</select></div>
+    </div>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px">
+      <span class="pt-muted">Mostrando:</span><b>${atual ? esc(atual.nome) : (c.setor ? 'Todos os alunos de ' + esc(nomeSetor(c.setor)) : 'Todos os alunos (resumo do dia)')}</b>
+      ${atual ? `<button class="btn small" onclick="ptCalAluno('')">Ver todos</button>` : ''}
+    </div></div>`;
   if(c.aluno){
     const a = PT.alunos.find(x => x.id === c.aluno);
     if(!a) return seletor;
