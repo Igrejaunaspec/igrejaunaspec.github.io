@@ -517,7 +517,7 @@ function htmlCalGeral(){
   const detalhe = !rs ? '<div class="pt-muted">Dia que ainda não chegou.</div>'
     : (rs.linhas.length ? rs.linhas.sort((x, y) => (y.p - x.p) || (y.regs.length - x.regs.length) || x.a.nome.localeCompare(y.a.nome)).map(l => `<div class="pt-item" style="cursor:pointer" onclick="ptAbrirFicha('${esc(l.a.id)}','${c.diaSel}')">
         <div class="q"><b>${esc(l.a.nome)}</b>${l.p ? `<span class="pt-tag am">${esc(l.cc.mot.join(', '))}</span>` : ''}
-          <div class="pt-muted" style="font-family:var(--mono)">${l.regs.length ? l.regs.map(r => (l.cc.ign[r.id] ? '~' : '') + (r.tipo === 'entrada' ? 'E ' : 'S ') + hhmm(r.ts)).join(' · ') : '<span class="pt-neg">não veio</span>'}</div></div>
+          <div class="pt-muted" style="font-family:var(--mono)">${l.regs.length ? l.regs.map(r => (l.cc.ign[r.id] ? '~' : '') + (r.tipo === 'entrada' ? 'E ' : 'S ') + hhmm(r.ts)).join(' · ') : (chaveDia(dSel) === chaveDia(hoje) ? '<span class="pt-muted">ainda não bateu</span>' : '<span class="pt-neg">não veio</span>')}</div></div>
         <div style="text-align:right"><b>${fmtH(l.cc.mins)}</b><div class="pt-muted">devia ${fmtH(l.meta)}</div></div></div>`).join('') : '<div class="pt-muted">Ninguém devia vir nem veio neste dia.</div>');
   return seletor + `<div class="pt-grade2"><div class="card">
       <div class="pt-cal-topo"><h3>${MESES[prim.getMonth()]} ${prim.getFullYear()}</h3>
