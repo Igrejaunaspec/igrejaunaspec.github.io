@@ -408,12 +408,9 @@ function iniciarSaida(){
   const el = $('telaSaida'); el.classList.remove('hidden');
   pintaTela(el, {logo:true});
   if(bc){ bc.onmessage = e => { if(e.data && e.data.tela) pintaTela(el, e.data.tela); if(e.data && e.data.fechar) window.close(); }; bc.postMessage({pedir:1}); }
-  const dica = $('dica');
-  const cheia = () => document.documentElement.requestFullscreen && document.documentElement.requestFullscreen().catch(() => {});
-  const confere = () => dica.classList.toggle('hidden', !!document.fullscreenElement);
-  document.addEventListener('fullscreenchange', confere);
-  cheia(); setTimeout(confere, 400);
-  dica.onclick = cheia; document.addEventListener('dblclick', cheia);
+  // sem mensagem no telão: tenta a tela cheia sozinho; se o Chrome não deixar, dois cliques (ou um clique) no telão deixam em tela cheia
+  const cheia = () => { if(!document.fullscreenElement && document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {}); };
+  cheia(); document.addEventListener('click', cheia); document.addEventListener('dblclick', cheia);
 }
 
 /* =========================================================
