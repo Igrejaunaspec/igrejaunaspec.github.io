@@ -790,6 +790,34 @@ async function carregarFicha(id, silencioso){
   f.abonos = {}; (abonos || []).forEach(x => (f.abonos[x.dia] = f.abonos[x.dia] || []).push(x));
 }
 
+// Números do mês aberto no calendário (até hoje, se for o mês atual)
+function resumoMes(a, f){
+  const hoje = hojeD(); const porDia = agruparPorDia(f.regs || []);
+  const prim = f.mes, ult = new Date(prim.getFullYear(), prim.getMonth() + 1, 0);
+  const fim = ult < hoje ? ult : hoje;
+  let devia = 0, trab = 0, ab = 0, faltas = 0;
+  for(let d = new Date(prim); d <= fim; d = somaDias(d, 1)){
+    const k = chaveDia(d); const c = calcDia(porDia[k] || [], d < hoje); const meta = metaDia(a, d);
+    const abd = ((f.abonos || {})[k] || []).reduce((s2, x) => s2 + +x.minutos, 0);
+    devia += meta; trab += c.mins; ab += abd;
+    if(meta > 0 && !c.mins && !abd && d < hoje) faltas++;
+  }
+  return { devia, trab, ab, saldo: trab + ab - devia, faltas, ateHoje: fim === hoje, nome: MESES[prim.getMonth()] };
+}
+function htmlResumoMes(a, f){
+  if(!f || !f.mes) return '';
+  const r = resumoMes(a, f);
+  return `<div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--border-soft)">
+    <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap">
+      <b style="text-transform:capitalize">Em ${r.nome}${r.ateHoje ? ' (até hoje)' : ''}</b>
+      <span class="${corSaldo(r.saldo)}">${fmtH(r.saldo, true)} no mês</span></div>
+    <div class="pt-form" style="margin-top:8px">
+      <div class="pt-faixa info" style="margin:0">Devia no mês<br><b>${fmtH(r.devia)}</b></div>
+      <div class="pt-faixa info" style="margin:0">Trabalhou no mês<br><b>${fmtH(r.trab)}</b>${r.ab ? `<br><span style="color:#5b21b6">+ ${fmtH(r.ab)} de abono</span>` : ''}</div>
+    </div>
+    ${r.faltas ? `<div class="pt-muted" style="margin-top:6px">${r.faltas} ${r.faltas === 1 ? 'dia de escala sem nenhuma hora' : 'dias de escala sem nenhuma hora'} neste mês.</div>` : ''}
+    <div class="pt-muted" style="margin-top:4px">Troque o mês nas setas do calendário.</div></div>`;
+}
 function htmlCalendario(a, f, admin, nav){
   const hNav = nav || { sel:'ptSelDia', mes:'ptMes', modo: admin ? 'admin' : 'aluno' };
   const hoje = hojeD();
@@ -889,8 +917,9 @@ function desenharFicha(){
       <div>
         ${f.novo ? '' : `<div class="card"><h2>Banco de horas</h2>
           ${b ? `<div class="pt-banco"><b class="${corSaldo(+b.saldo_min)}">${fmtH(+b.saldo_min, true)}</b><span class="pt-muted">${+b.saldo_min < -0.5 ? 'devendo' : (+b.saldo_min > 0.5 ? 'de crédito' : 'em dia')}</span></div>
-            <div class="pt-form" style="margin-top:10px"><div class="pt-faixa info" style="margin:0">Devia trabalhar<br><b>${fmtH(+b.meta_min)}</b></div><div class="pt-faixa info" style="margin:0">Trabalhou + abonos<br><b>${fmtH(+b.trabalhado_min)}</b></div></div>
-            <div class="pt-muted" style="margin-top:8px">Desde ${(b.inicio || '').split('-').reverse().join('/')}</div>
+            <div class="pt-muted" style="margin-top:4px">Total desde ${(b.inicio || '').split('-').reverse().join('/')} até hoje</div>
+            <div class="pt-form" style="margin-top:8px"><div class="pt-faixa info" style="margin:0">Devia trabalhar<br><b>${fmtH(+b.meta_min)}</b></div><div class="pt-faixa info" style="margin:0">Trabalhou + abonos<br><b>${fmtH(+b.trabalhado_min)}</b></div></div>
+            ${htmlResumoMes(a, f)}
             <div class="pt-acoes"><button class="btn" onclick="ptAbonar()">Abonar horas</button></div>`
           : '<div class="pt-muted">Ainda sem batidas, ou aluno inativo.</div>'}</div>`}
         <form class="card" id="ptFormAluno" onsubmit="ptSalvarAluno(event)">
@@ -1140,7 +1169,8 @@ function desenharAluno(){
       <div>
         <div class="card"><h2>Banco de horas</h2>
           ${saldo === null ? '<div class="pt-muted">Ainda sem horas registradas.</div>' : `<div class="pt-banco"><b class="${corSaldo(saldo)}">${fmtH(saldo, true)}</b><span class="pt-muted">${saldo < -0.5 ? `você está devendo ${fmtH(-saldo)}` : (saldo > 0.5 ? 'de crédito' : 'em dia')}</span></div>${faixa}
-          <p class="pt-muted" style="margin:10px 0 0">Cada hora a mais que você faz abate a dívida na hora. Nos dias da sua escala, a dívida sobe o quanto você deve no dia.</p>`}
+          <p class="pt-muted" style="margin:10px 0 0">Cada hora a mais que você faz abate a dívida na hora. Nos dias da sua escala, a dívida sobe o quanto você deve no dia.</p>
+          ${htmlResumoMes(a, PT.ficha)}`}
         </div>
         ${pedidos.length ? `<div class="card"><h2>Meus pedidos de ajuste</h2>${pedidos.map(p => `<div class="pt-item"><div class="q">${p.tipo_alvo === 'saida' ? 'Saída' : 'Entrada'} ${String(p.data || '').split('-').reverse().join('/')} às ${esc(p.horario || '')}</div>
           <span class="${p.status === 'aprovado' ? 'pt-pos' : p.status === 'pendente' ? 'pt-zero' : 'pt-neg'}">${p.status === 'aprovado' ? 'aprovado' : p.status === 'pendente' ? 'esperando' : 'recusado'}</span></div>`).join('')}</div>` : ''}
