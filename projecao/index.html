@@ -102,7 +102,11 @@ body.arrastandoDiv{cursor:row-resize;user-select:none}
 .md .add{position:absolute;top:3px;left:3px;font-size:11px;background:#000b;border-radius:5px;padding:2px 6px;font-weight:700}
 .md{padding:0;border-radius:6px;overflow:hidden;aspect-ratio:16/9;position:relative;border:2px solid var(--ln);min-height:0}
 .md.on{border-color:var(--ouro)}
-.md[draggable=true]{cursor:grab}.md.pegando{opacity:.35}
+.md{cursor:grab;touch-action:none;user-select:none;-webkit-user-drag:none}.md img,.md video{pointer-events:none;-webkit-user-drag:none}
+.md.pegando{opacity:.3}
+.mdFantasma{position:fixed;z-index:200;pointer-events:none;width:130px;aspect-ratio:16/9;border-radius:6px;overflow:hidden;border:2px solid var(--ouro);box-shadow:0 10px 28px #000a;transform:translate(-50%,-50%) rotate(-2deg);opacity:.92}
+.mdFantasma>*{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+body.arrastandoMd,body.arrastandoMd *{cursor:grabbing!important}
 .md.antes{box-shadow:-5px 0 0 -1px var(--ouro)}.md.depois{box-shadow:5px 0 0 -1px var(--ouro)}
 .bin.soltar{outline:2px dashed var(--ouro);outline-offset:-4px;background:#1a1710}
 .bin.soltar .binTop .dica:after{content:" — solte aqui para adicionar";color:var(--ouro);font-weight:700}.md>img,.md>video,.md>div{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
@@ -467,7 +471,9 @@ function pinta(){
   $('editar').classList.toggle('hidden', !it || it.k !== 's' || !song(it.id));
   $('grade').innerHTML = slides(it).map((x, k) => `<button class="sl ${S.sel===v.i && k===v.s ? 'vivo' : ''}" data-s="${k}"><div class="cap"><i style="background:${cor(x.g)}"></i>${esc(x.g)}</div><div class="tela" data-t="${k}"></div></button>`).join('');
   $('grade').querySelectorAll('[data-t]').forEach(el => { const x = slides(it)[+el.dataset.t]; pintaTela(el, {txt:x.t, bg:midia(x.m || v.fundo)}); });
-  $('midias').innerHTML = midiasOrdem().map(m => `<button draggable="true" class="md ${m.id===v.fundo?'on':''}" data-m="${m.id}" title="${esc(m.nome)}">${bgHTML(m)}<span class="nm">${esc(m.nome)}</span><span class="add" data-lst="${m.id}" title="Pôr na lista do culto">+ lista</span>${m.tipo==='cor'?'':`<span class="del" data-del="${m.id}" title="Apagar">✕</span>`}</button>`).join('');
+  { const h = midiasOrdem().map(m => `<button class="md ${m.id===v.fundo?'on':''}" data-m="${m.id}" title="${esc(m.nome)}">${bgHTML(m)}<span class="nm">${esc(m.nome)}</span><span class="add" data-lst="${m.id}" title="Pôr na lista do culto">+ lista</span>${m.tipo==='cor'?'':`<span class="del" data-del="${m.id}" title="Apagar">✕</span>`}</button>`).join('');
+    // só redesenha as mídias quando algo mudou (e nunca no meio de um arraste)
+    if(!document.body.classList.contains('arrastandoMd') && $('midias')._html !== h){ $('midias').innerHTML = h; $('midias')._html = h; } }
   guardar('lista', S.lista); guardar('fundo', v.fundo);
   // manda o estado para o iPad (só o que mudou)
   const cur = S.lista[v.i];
@@ -615,19 +621,54 @@ function iniciarMac(){
     f.value = S.fade; mostra();
     f.oninput = () => { S.fade = Math.round(+f.value * 10) / 10; guardar('fade', S.fade); mostra(); }; }
   // arrastar: mudar a ordem das mídias e soltar arquivos do computador na área de Mídias
-  { let pegando = null; const grade = $('midias'), area = $('bin');
+  { const grade = $('midias'), area = $('bin');
     const limpaMarcas = () => grade.querySelectorAll('.antes,.depois').forEach(x => x.classList.remove('antes', 'depois'));
     const temArquivo = e => e.dataTransfer && [...e.dataTransfer.types].includes('Files');
-    grade.addEventListener('dragstart', e => { const d = e.target.closest('[data-m]'); if(!d) return;
-      pegando = d.dataset.m; d.classList.add('pegando'); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', pegando); });
-    grade.addEventListener('dragend', () => { pegando = null; limpaMarcas(); grade.querySelectorAll('.pegando').forEach(x => x.classList.remove('pegando')); });
-    grade.addEventListener('dragover', e => { if(!pegando) return; const d = e.target.closest('[data-m]'); e.preventDefault(); limpaMarcas();
-      if(d && d.dataset.m !== pegando){ const r = d.getBoundingClientRect(); d.classList.add(e.clientX < r.left + r.width / 2 ? 'antes' : 'depois'); } });
-    grade.addEventListener('drop', e => { if(!pegando) return; e.preventDefault(); e.stopPropagation();
-      const d = grade.querySelector('.antes,.depois'); const ids = midiasOrdem().map(m => m.id).filter(id => id !== pegando);
-      if(d){ let k = ids.indexOf(d.dataset.m); if(d.classList.contains('depois')) k++; ids.splice(k, 0, pegando); }
-      else ids.push(pegando);
-      guardar('ordemMidias', ids); pegando = null; limpaMarcas(); pinta(); });
+    // mudar a ordem: clicar, segurar e arrastar (sem o arraste do navegador, que mostrava o "X")
+    let arr = null, cliqueBloq = false;
+    const alvo = (x, y) => { // em qual mídia o ponteiro está, e se é na metade esquerda (antes) ou direita (depois)
+      const cards = [...grade.querySelectorAll('[data-m]')].filter(c => c.dataset.m !== arr.id);
+      let melhor = null, dist = 1e9;
+      cards.forEach(c => { const r = c.getBoundingClientRect(); const dx = Math.max(r.left - x, 0, x - r.right), dy = Math.max(r.top - y, 0, y - r.bottom);
+        const d = dx * dx + dy * dy * 4; if(d < dist){ dist = d; melhor = c; } });
+      if(!melhor) return null; const r = melhor.getBoundingClientRect();
+      return {c: melhor, depois: x > r.left + r.width / 2};
+    };
+    grade.addEventListener('pointerdown', e => {
+      if(e.button !== 0 || e.target.closest('[data-del],[data-lst]')) return;
+      const d = e.target.closest('[data-m]'); if(!d) return;
+      arr = {id: d.dataset.m, el: d, x: e.clientX, y: e.clientY, pid: e.pointerId, ativo: false, fant: null, mira: null};
+    });
+    window.addEventListener('pointermove', e => {
+      if(!arr || e.pointerId !== arr.pid) return;
+      if(!arr.ativo){
+        if(Math.hypot(e.clientX - arr.x, e.clientY - arr.y) < 6) return;
+        arr.ativo = true; document.body.classList.add('arrastandoMd'); arr.el.classList.add('pegando');
+        const m = midia(arr.id); arr.fant = document.createElement('div'); arr.fant.className = 'mdFantasma'; arr.fant.innerHTML = bgHTML(m);
+        document.body.appendChild(arr.fant);
+      }
+      e.preventDefault();
+      arr.fant.style.left = e.clientX + 'px'; arr.fant.style.top = e.clientY + 'px';
+      limpaMarcas(); arr.mira = alvo(e.clientX, e.clientY);
+      if(arr.mira) arr.mira.c.classList.add(arr.mira.depois ? 'depois' : 'antes');
+    });
+    const solta = e => {
+      if(!arr || (e && e.pointerId !== arr.pid)) return;
+      const a = arr; arr = null;
+      if(!a.ativo) return;
+      cliqueBloq = true; setTimeout(() => cliqueBloq = false, 50);
+      if(a.fant) a.fant.remove(); limpaMarcas(); document.body.classList.remove('arrastandoMd');
+      if(e && e.type === 'pointerup' && a.mira){
+        const ids = midiasOrdem().map(m => m.id).filter(id => id !== a.id);
+        let k = ids.indexOf(a.mira.c.dataset.m); if(a.mira.depois) k++;
+        ids.splice(k, 0, a.id); guardar('ordemMidias', ids);
+      }
+      $('midias')._html = ''; pinta();
+    };
+    window.addEventListener('pointerup', solta); window.addEventListener('pointercancel', solta);
+    window.addEventListener('keydown', e => { if(e.key === 'Escape' && arr && arr.ativo){ e.stopPropagation(); arr.mira = null; solta(null); } }, true);
+    grade.addEventListener('click', e => { if(cliqueBloq){ e.stopImmediatePropagation(); e.preventDefault(); } }, true);
+    grade.addEventListener('dragstart', e => e.preventDefault());
     let dentro = 0;
     area.addEventListener('dragenter', e => { if(!temArquivo(e)) return; e.preventDefault(); dentro++; area.classList.add('soltar'); });
     area.addEventListener('dragleave', e => { if(!temArquivo(e)) return; if(--dentro <= 0){ dentro = 0; area.classList.remove('soltar'); } });
