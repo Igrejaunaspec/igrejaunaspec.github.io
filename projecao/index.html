@@ -293,7 +293,7 @@ function bgHTML(m){
   if(!m) return '';
   if(m.tipo === 'cor') return `<div style="background:${m.v}"></div>`;
   if(m.tipo === 'video') return `<video src="${esc(m.v)}" autoplay muted loop playsinline></video>`;
-  return `<img src="${esc(m.v)}" alt="">`;
+  return `<img src="${esc(m.v)}" alt="" draggable="false">`;
 }
 // pinta uma tela (camada do fundo só muda quando o fundo muda, para o vídeo não reiniciar).
 // q.fade = segundos do fader (transição suave); 0 = corte seco.
@@ -620,7 +620,12 @@ function iniciarMac(){
   // arrastar: mudar a ordem das mídias e soltar arquivos do computador na área de Mídias
   { const grade = $('midias'), area = $('bin');
     const limpaMarcas = () => grade.querySelectorAll('.antes,.depois').forEach(x => x.classList.remove('antes', 'depois'));
-    const temArquivo = e => e.dataTransfer && [...e.dataTransfer.types].includes('Files');
+    // arraste que começou dentro da página (ex.: uma imagem) não conta como arquivo vindo de fora
+    let internoArr = false;
+    document.addEventListener('dragstart', e => { if(e.target.closest && e.target.closest('#midias')) return e.preventDefault(); internoArr = true; }, true);
+    document.addEventListener('drop', () => { internoArr = false; }, true);
+    document.addEventListener('dragend', () => { internoArr = false; }, true);
+    const temArquivo = e => !internoArr && e.dataTransfer && [...e.dataTransfer.types].includes('Files');
     // mudar a ordem: clicar, segurar e arrastar (sem o arraste do navegador, que mostrava o "X")
     let arr = null, cliqueBloq = false;
     const alvo = (x, y) => { // em qual mídia o ponteiro está, e se é na metade esquerda (antes) ou direita (depois)
