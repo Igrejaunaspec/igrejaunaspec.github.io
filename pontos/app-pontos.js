@@ -983,7 +983,8 @@ window.ptSalvarAluno = async ev => {
     semana_a_ref: alt ? (fd.get('semana_a_ref') || null) : null,
     por_demanda: form.por_demanda.checked, ativo: form.ativo.checked
   };
-  if(alt && !corpo.semana_a_ref) return toast('Escala alternada: informe uma segunda-feira que foi semana 1.', 'err');
+  if(alt && !corpo.dias_semana_b) return toast('Escala alternada marcada: marque os dias da semana 2, ou desmarque "Escala alternada".', 'err');
+  if(alt && !corpo.semana_a_ref){ corpo.semana_a_ref = chaveDia(segundaDa(hojeD())); toast('Esta semana ficou como a semana 1 da escala alternada.', 'ok'); }
   const btn = form.querySelector('[type=submit]'); btn.disabled = true;
   try{
     if(f.novo){
