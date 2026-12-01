@@ -4862,7 +4862,7 @@ function desenharLegendaETProximos(){
 // montarAbas() criou e insere titulos de grupo -- os botoes e seus cliques
 // continuam os mesmos, e a barra do celular continua lendo deles.
 const GRUPOS_MENU = [
-  ['Início', ['inicio', 'ajustes']],
+  ['Início', ['pontos', 'inicio', 'ajustes']],
   ['Culto', ['sexta', 'sabado', 'homiletico', 'escala', 'teleprompter', 'projecao']],
   ['Agenda da igreja', ['calendario', 'agendamentos', 'pastoral', 'minhaagenda', 'agenda']],
   ['Comunidade', ['medicos', 'youtube', 'compras', 'passador', 'sorteio']],
@@ -4895,6 +4895,7 @@ const ICONES_MENU_SVG = {
   compartilhar:'<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
   inicio:'<circle cx="12" cy="12" r="9.5"/><path d="m10 8.5 5.5 3.5-5.5 3.5z"/>',
   ajustes:'<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/>',
+  pontos:'<circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/>',
   ponto:'<circle cx="12" cy="12" r="3"/>'
 };
 function svgIconeMenu(miolo){
@@ -13014,6 +13015,6 @@ async function verificarRoteiroRemoto(antesDeSalvar){
 // ao sair da página/app, salva o que estiver pendente
 document.addEventListener('visibilitychange', () => { if(document.hidden && sujo && emEdicao && emEdicao.id && !salvando){ try{ salvarRoteiro(true); }catch(e){} } });
 </script>
-<script src="/pontos/app-pontos.js?v=20261201m"></script>
+<script src="/pontos/app-pontos.js?v=20261201n"></script>
 </body>
 </html>

@@ -289,6 +289,12 @@ window.pontosMontarAba = function(abas){
   pontosConferirAluno().then(id => {
     if(!id) return;
     por();
+    // quem é só aluno (sem nenhuma outra permissão no app) vê só a aba Pontos
+    const temOutroAcesso = perfil && Object.keys(perfil).some(k => (k === 'admin' || /^acesso_/.test(k) || k === 'ver_homiletico_calendario') && perfil[k] === true);
+    if(!temOutroAcesso){
+      ['inicio', 'ajustes', 'teleprompter'].forEach(k => { const b = document.querySelector(`#abasTopo button[data-culto="${k}"]`); if(b) b.remove(); });
+    }
+    try{ agruparMenuLateral(); }catch(e){}
     try{ montarNavCelular(); }catch(e){}
     // aluno sem nenhuma outra aba: já abre direto o ponto
     const outras = Array.from(document.querySelectorAll('#abasTopo button')).filter(b => b.dataset.culto !== 'pontos' && b.dataset.culto !== 'teleprompter');
@@ -883,7 +889,7 @@ function htmlDia(a, f, porDia, modo){
       ${admin ? `<button class="btn" onclick="ptNovaBatida()">+ Batida</button><button class="btn" onclick="ptLancarHoras()">+ Lançar horas</button>
         ${problema ? `<button class="btn primary" onclick="ptMarcarRevisado('${esc(a.id)}','${f.diaSel}')">Está certo</button>` : ''}`
       : modo === 'cal' ? `<button class="btn primary" onclick="ptAbrirFicha('${esc(a.id)}','${f.diaSel}')">Abrir ficha e corrigir</button>`
-      : ((problema || (meta && passado && !c.mins)) ? `<button class="btn primary" onclick="ptPedirAjuste()">Pedir ajuste deste dia</button>` : '')}
+      : ((!ehConservacao(a) && (problema || (meta && passado && !c.mins))) ? `<button class="btn primary" onclick="ptPedirAjuste()">Pedir ajuste deste dia</button>` : '')}
     </div></div>`;
 }
 window.ptSelDia = k => { PT.ficha.diaSel = k; desenhar(); };
@@ -1147,8 +1153,8 @@ function desenharAluno(){
   if(limpeza){
     blocoBater = `<div class="pt-bater"><div class="st">Turnos de hoje: <b style="color:#fff;font-size:18px">${fmtH(cHoje.mins)}</b></div>
       ${turnosHoje.length ? `<div class="pt-turnos">${turnosHoje.map((t, i) => `<div><span>Turno ${i + 1}</span><span>${hhmm(t.e.ts)} até ${t.s ? hhmm(t.s.ts) : '?'}${t.s && new Date(t.s.ts) > agora ? ' · em andamento' : ''}</span></div>`).join('')}</div>` : ''}
-      <button class="grande" onclick="ptMeuTurno(this)">${turnosHoje.length ? 'Registrar mais um turno de 4h' : 'Registrar turno de 4h'}</button>
-      <div class="info">${metaHoje ? `Hoje é dia de trabalho: você deve ${fmtH(metaHoje)}.` : 'Hoje não é dia da sua escala.'} Cada toque soma um turno de 4h.</div></div>`;
+      ${turnosHoje.length ? '' : '<div class="info" style="margin:0 0 6px;color:#fff;font-size:15px">Nenhum turno registrado hoje ainda.</div>'}
+      <div class="info">Seus turnos são registrados pelo líder da limpeza. ${metaHoje ? `Hoje é dia de trabalho: você deve ${fmtH(metaHoje)}.` : 'Hoje não é dia da sua escala.'}</div></div>`;
   }else{
     const dentro = !!cHoje.aberto;
     blocoBater = `<div class="pt-bater"><div class="st">${dentro ? 'Você está trabalhando desde ' + hhmm(cHoje.aberto.ts) : (cHoje.mins ? `Hoje você já fez ${fmtH(cHoje.mins)}` : 'Você ainda não bateu a entrada hoje')}</div>
@@ -1175,7 +1181,7 @@ function desenharAluno(){
           <p class="pt-muted" style="margin:10px 0 0">Cada hora a mais que você faz abate a dívida na hora. Nos dias da sua escala, a dívida sobe o quanto você deve no dia.</p>
           ${htmlResumoMes(a, PT.ficha)}`}
         </div>
-        ${pedidos.length ? `<div class="card"><h2>Meus pedidos de ajuste</h2>${pedidos.map(p => `<div class="pt-item"><div class="q">${p.tipo_alvo === 'saida' ? 'Saída' : 'Entrada'} ${String(p.data || '').split('-').reverse().join('/')} às ${esc(p.horario || '')}</div>
+        ${pedidos.length && !limpeza ? `<div class="card"><h2>Meus pedidos de ajuste</h2>${pedidos.map(p => `<div class="pt-item"><div class="q">${p.tipo_alvo === 'saida' ? 'Saída' : 'Entrada'} ${String(p.data || '').split('-').reverse().join('/')} às ${esc(p.horario || '')}</div>
           <span class="${p.status === 'aprovado' ? 'pt-pos' : p.status === 'pendente' ? 'pt-zero' : 'pt-neg'}">${p.status === 'aprovado' ? 'aprovado' : p.status === 'pendente' ? 'esperando' : 'recusado'}</span></div>`).join('')}</div>` : ''}
       </div>
       <div>${htmlCalendario(a, PT.ficha, false)}</div>
