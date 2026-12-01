@@ -400,6 +400,7 @@ function desenharAdmin(){
     </div>
     <div class="pt-abas" role="tablist">${abas.map(([k, t, n]) => `<button class="${PT.aba === k ? 'on' : ''}" onclick="ptAba('${k}')">${t}${n ? `<span class="pt-num">${n}</span>` : ''}</button>`).join('')}</div>
     ${corpo}`;
+  if(PT.aba === 'calendario') ptCalSugestoes();
   const busca = $('ptBusca');
   if(busca){ busca.oninput = () => { PT.busca = busca.value; const pos = busca.selectionStart; desenharAdmin(); const b2 = $('ptBusca'); b2.focus(); try{ b2.setSelectionRange(pos, pos); }catch(e){} }; }
 }
@@ -466,13 +467,21 @@ window.ptCalCarregar = async () => {
 };
 window.ptCalAluno = id => { PT.cal.aluno = id; PT.cal.busca = ''; ptCalCarregar(); };
 window.ptCalSetor = v => { PT.cal.setor = v; if(PT.cal.aluno){ const a = PT.alunos.find(x => x.id === PT.cal.aluno); if(v && a && a.setor !== v) PT.cal.aluno = ''; } ptCalCarregar(); };
+// Lista de alunos sempre visível (filtrada pelo setor e pela busca); toque abre o calendário do aluno
 function ptCalSugestoes(){
   const c = PT.cal; const el = $('ptCalSug'); if(!el) return;
-  const t = (c.busca || '').trim().toLowerCase();
-  if(!t){ el.innerHTML = ''; return; }
+  const t = (c.busca || '').trim();
   const sem = x => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-  const lista = PT.alunos.filter(a => a.ativo && (!c.setor || a.setor === c.setor) && sem(a.nome || '').includes(sem(t))).slice(0, 8);
-  el.innerHTML = `<div style="border:1px solid var(--border);border-radius:10px;margin-top:6px;overflow:hidden;background:var(--panel)">${lista.length ? lista.map(a => `<button type="button" onclick="ptCalAluno('${esc(a.id)}')" style="display:block;width:100%;text-align:left;border:0;border-bottom:1px solid var(--border-soft);background:none;padding:11px 12px;font:inherit;font-size:15px;cursor:pointer;min-height:44px">${esc(a.nome)} <span class="pt-muted">· ${esc(nomeSetor(a.setor))}</span></button>`).join('') : '<div class="pt-muted" style="padding:11px 12px">Nenhum aluno com esse nome.</div>'}</div>`;
+  const lista = PT.alunos.filter(a => a.ativo && (!c.setor || a.setor === c.setor) && (!t || sem(a.nome || '').includes(sem(t))));
+  el.innerHTML = lista.length
+    ? `<div class="pt-muted" style="margin-bottom:6px">${lista.length} ${lista.length === 1 ? 'aluno' : 'alunos'} · toque para ver o calendário</div>
+       <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:6px">${lista.map(a => {
+         const on = c.aluno === a.id; const b = PT.banco[a.id];
+         return `<button type="button" onclick="ptCalAluno('${esc(a.id)}')" style="display:flex;justify-content:space-between;gap:8px;align-items:center;text-align:left;border:1px solid ${on ? 'var(--accent)' : 'var(--border)'};background:${on ? 'var(--accent)' : 'var(--panel)'};color:${on ? '#fff' : 'var(--text)'};border-radius:10px;padding:9px 12px;font:inherit;font-size:14px;cursor:pointer;min-height:44px">
+           <span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(a.nome)}</span>
+           ${b ? `<span class="${on ? '' : corSaldo(+b.saldo_min)}" style="font-size:12.5px;white-space:nowrap">${fmtH(+b.saldo_min, true)}</span>` : ''}</button>`;
+       }).join('')}</div>`
+    : '<div class="pt-muted">Nenhum aluno com esse nome.</div>';
 }
 document.addEventListener('input', e => { if(e.target && e.target.id === 'ptCalBusca'){ PT.cal.busca = e.target.value; ptCalSugestoes(); } });
 document.addEventListener('keydown', e => { if(e.target && e.target.id === 'ptCalBusca' && e.key === 'Enter'){ const b = document.querySelector('#ptCalSug button'); if(b){ e.preventDefault(); b.click(); } } });
@@ -489,15 +498,15 @@ function htmlCalGeral(){
   const seletor = `<div class="card" style="margin-bottom:16px">
     <div class="pt-filtros" style="margin:0">
       <div class="field" style="flex:2 1 260px;margin:0;position:relative"><label>Buscar aluno</label>
-        <input type="text" id="ptCalBusca" placeholder="Digite o nome do aluno" autocomplete="off" value="${esc(c.busca || '')}">
-        <div id="ptCalSug"></div></div>
+        <input type="text" id="ptCalBusca" placeholder="Digite o nome do aluno" autocomplete="off" value="${esc(c.busca || '')}" style="width:100%;flex:none"></div>
       <div class="field" style="flex:1 1 180px;margin:0"><label>Setor</label>
         <select onchange="ptCalSetor(this.value)"><option value="">Todos os setores</option>${(PT.config.setores || []).map(x => `<option value="${esc(x.id)}" ${c.setor === x.id ? 'selected' : ''}>${esc(x.nome)}</option>`).join('')}</select></div>
     </div>
     <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px">
       <span class="pt-muted">Mostrando:</span><b>${atual ? esc(atual.nome) : (c.setor ? 'Todos os alunos de ' + esc(nomeSetor(c.setor)) : 'Todos os alunos (resumo do dia)')}</b>
       ${atual ? `<button class="btn small" onclick="ptCalAluno('')">Ver todos</button>` : ''}
-    </div></div>`;
+    </div>
+    <div id="ptCalSug" style="margin-top:10px"></div></div>`;
   if(c.aluno){
     const a = PT.alunos.find(x => x.id === c.aluno);
     if(!a) return seletor;
