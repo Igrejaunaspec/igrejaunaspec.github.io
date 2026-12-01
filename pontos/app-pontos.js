@@ -310,6 +310,7 @@ async function carregarComum(){
   PT.pausas = pausas || [];
 }
 async function carregarAdmin(){
+  if(!PT.feriadosOk){ PT.feriadosOk = true; try{ await rpc('pontos_feriados_garantir', {}); }catch(e){} }
   const hoje = hojeD();
   const ini = inicioMes(hoje), fim = somaDias(hoje, 1);
   const revIni = somaDias(hoje, -120);
@@ -495,9 +496,17 @@ function htmlPausas(){
       <div class="field"><label>Para quem</label><select name="aluno"><option value="">Todos os alunos</option>${PT.alunos.filter(a => a.ativo).map(a => `<option value="${esc(a.id)}">${esc(a.nome)}</option>`).join('')}</select></div>
       <div class="field" style="align-self:end"><button class="btn primary" type="submit" style="width:100%;min-height:42px">Adicionar</button></div>
     </form>
-    ${PT.pausas.length ? PT.pausas.map(p => `<div class="pt-item"><div class="q"><b>${dataBR(p.inicio)}${p.fim !== p.inicio ? ' a ' + dataBR(p.fim) : ''}</b> · ${esc(p.motivo || '')}
-      <div class="pt-muted">${p.aluno_id ? esc(nomeAluno(p.aluno_id)) : 'todos os alunos'}</div></div>
-      <button class="btn danger small" onclick="ptApagarPausa(${p.id})">Apagar</button></div>`).join('') : '<div class="vazio">Nenhum período cadastrado.</div>'}</div>`;
+    ${PT.pausas.length ? (() => {
+      const hj = chaveDia(hojeD());
+      const item = p => `<div class="pt-item"><div class="q"><b>${dataBR(p.inicio)}${p.fim !== p.inicio ? ' a ' + dataBR(p.fim) : ''}</b> · ${esc(p.motivo || '')}${p.automatico ? '<span class="pt-tag in">automático</span>' : ''}
+        <div class="pt-muted">${SEMANA_LONGA[new Date(p.inicio + 'T12:00:00').getDay()]} · ${p.aluno_id ? esc(nomeAluno(p.aluno_id)) : 'todos os alunos'}</div></div>
+        <button class="btn danger small" onclick="ptApagarPausa(${p.id})">Apagar</button></div>`;
+      const prox = PT.pausas.filter(p => p.fim >= hj).sort((a, b) => a.inicio < b.inicio ? -1 : 1);
+      const pass = PT.pausas.filter(p => p.fim < hj).sort((a, b) => a.inicio < b.inicio ? 1 : -1);
+      return `<div style="font-weight:700;margin:6px 0">Próximos</div>${prox.map(item).join('') || '<div class="pt-muted">Nenhum.</div>'}
+        ${pass.length ? `<details style="margin-top:10px"><summary style="cursor:pointer;font-weight:700;min-height:32px">Já passaram (${pass.length})</summary>${pass.map(item).join('')}</details>` : ''}`;
+    })() : '<div class="vazio">Nenhum período cadastrado.</div>'}
+    <p class="pt-muted" style="margin:12px 0 0">Os feriados nacionais e o feriado do estado de São Paulo (9 de julho) entram sozinhos todo ano, inclusive a Sexta-feira Santa. Se a igreja trabalhar em algum deles, é só apagar.</p></div>`;
 }
 window.ptSalvarPausa = async ev => {
   ev.preventDefault();
@@ -516,10 +525,33 @@ window.ptApagarPausa = async id => {
 
 /* ---------- relatório ---------- */
 function htmlRelatorio(){
-  return `<div class="card"><h2>Relatório de horas</h2><p class="hint">Planilha do Excel com uma aba de resumo (horas de cada mês, banco de horas e dias para revisar) e uma aba com cada dia trabalhado.</p>
+  const link = PT.linkRelatorio ? `${location.origin}/pontos/relatorio.html?c=${encodeURIComponent(PT.linkRelatorio)}` : '';
+  const cardLink = `<div class="card"><h2>Relatório no site (link para compartilhar)</h2>
+    <p class="hint">Quem tiver o link vê o relatório no navegador, sem login, e filtra por aluno, setor e período. Os números são sempre os de agora. Não aparecem e-mail, telefone nem aniversário.</p>
+    ${PT.linkRelatorio === undefined ? '<div class="pt-muted">Carregando...</div>' : (link ? `<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        <input type="text" readonly value="${esc(link)}" id="ptLinkRel" style="flex:1 1 320px;width:auto;font-family:var(--mono);font-size:13px" onclick="this.select()">
+        <button class="btn primary" onclick="ptCopiarLinkRel()">Copiar link</button><a class="btn" href="${esc(link)}" target="_blank" rel="noopener" style="text-decoration:none">Abrir</a></div>
+      <div class="pt-acoes"><button class="btn small" onclick="ptNovoLinkRel(true)">Trocar link</button><button class="btn small danger" onclick="ptDesativarLinkRel()">Desativar link</button></div>
+      <p class="pt-muted" style="margin:8px 0 0">"Trocar link" cria um endereço novo e o antigo para de funcionar.</p>`
+      : `<button class="btn primary" onclick="ptNovoLinkRel(false)">Criar link do relatório</button>`)}</div>`;
+  if(PT.linkRelatorio === undefined){ api('pontos_relatorio_links?select=codigo&ativo=eq.true&order=criado_em.desc&limit=1').then(r => { PT.linkRelatorio = (r && r[0] && r[0].codigo) || null; if(PT.aba === 'relatorio' && !PT.ficha) desenharAdmin(); }).catch(() => { PT.linkRelatorio = null; }); }
+  return cardLink + `<div class="card"><h2>Relatório de horas</h2><p class="hint">Planilha do Excel com uma aba de resumo (horas de cada mês, banco de horas e dias para revisar) e uma aba com cada dia trabalhado.</p>
     <div class="pt-form" style="max-width:520px"><div class="field"><label>Meses</label><select id="ptRelMeses"><option value="1">Só este mês</option><option value="3" selected>Últimos 3 meses</option><option value="6">Últimos 6 meses</option></select></div>
     <div class="field" style="align-self:end"><button class="btn primary" style="width:100%;min-height:42px" onclick="ptBaixarRelatorio(this)">Baixar relatório</button></div></div></div>`;
 }
+window.ptNovoLinkRel = async trocar => {
+  if(trocar && !await ptPerguntar('Trocar o link?', 'O link antigo para de funcionar. Quem tinha o antigo vai precisar do novo.', 'Trocar')) return;
+  try{ PT.linkRelatorio = await rpc('pontos_relatorio_novo_link', {}); toast('Link criado.', 'ok'); desenharAdmin(); }catch(e){ toast(e.message, 'err'); }
+};
+window.ptDesativarLinkRel = async () => {
+  if(!await ptPerguntar('Desativar o link?', 'Ninguém mais consegue abrir o relatório por esse link.', 'Desativar')) return;
+  try{ await api('pontos_relatorio_links?ativo=eq.true', { method:'PATCH', body:{ ativo:false }, prefer:'return=minimal' }); PT.linkRelatorio = null; toast('Link desativado.', 'ok'); desenharAdmin(); }catch(e){ toast(e.message, 'err'); }
+};
+window.ptCopiarLinkRel = async () => {
+  const el = $('ptLinkRel'); if(!el) return;
+  try{ await navigator.clipboard.writeText(el.value); }catch(e){ el.select(); try{ document.execCommand('copy'); }catch(e2){} }
+  toast('Link copiado.', 'ok');
+};
 function carregarXLSX(){
   if(window.XLSX) return Promise.resolve(window.XLSX);
   return new Promise((ok, erro) => { const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'; s.onload = () => ok(window.XLSX); s.onerror = erro; document.head.appendChild(s); });

@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Relatório de horas · Trabalho Educativo</title>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  :root{--bg:#F2F4F7;--panel:#fff;--panel2:#edeff3;--border:#dde1e8;--soft:#e8eaef;--text:#1c1f26;--muted:#5b6472;--accent:#1D3A5C;--dourado:#E2A33B;
+    --display:'Bricolage Grotesque',system-ui,sans-serif;--sans:'Atkinson Hyperlegible',system-ui,sans-serif;--mono:ui-monospace,Menlo,Consolas,monospace;}
+  *{box-sizing:border-box;}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:var(--sans);font-size:15px;}
+  header{background:#fff;border-bottom:1px solid var(--border);padding:12px 20px;display:flex;align-items:center;gap:8px;}
+  header i{width:10px;height:10px;border-radius:3px;background:var(--dourado);display:inline-block;}
+  header b{font-family:var(--display);font-weight:800;font-size:13px;letter-spacing:.02em;color:var(--accent);}
+  main{max-width:1240px;margin:0 auto;padding:22px 18px 60px;}
+  h1{margin:0;font-family:var(--display);font-weight:800;font-size:34px;color:var(--accent);letter-spacing:-.02em;line-height:1.05;}
+  .sub{color:var(--muted);margin:6px 0 18px;font-size:14px;}
+  .card{background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:16px 18px;margin-bottom:16px;}
+  .filtros{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;}
+  .filtros .f{display:flex;flex-direction:column;gap:5px;flex:1 1 180px;min-width:0;}
+  .filtros label{font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;}
+  select,input{border:1px solid var(--border);border-radius:10px;padding:10px 12px;font:inherit;font-size:15px;background:#fff;color:var(--text);min-height:44px;width:100%;}
+  .btn{border:1px solid var(--border);background:#fff;border-radius:10px;padding:10px 16px;font:inherit;font-size:14px;font-weight:700;cursor:pointer;min-height:44px;color:var(--accent);}
+  .btn.p{background:var(--accent);border-color:var(--accent);color:#fff;}
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:16px;}
+  .stat{background:#fff;border:1px solid var(--border);border-radius:14px;padding:14px 16px;}
+  .stat.e{background:var(--accent);border-color:var(--accent);color:#fff;}
+  .stat .r{font-size:13px;color:var(--muted);} .stat.e .r{color:#C9D4E3;}
+  .stat .v{font-family:var(--display);font-weight:800;font-size:28px;line-height:1.15;}
+  .tab{overflow-x:auto;}
+  table{width:100%;border-collapse:collapse;font-size:14px;}
+  th{text-align:left;font-weight:500;color:var(--muted);font-size:12.5px;padding:9px 10px;border-bottom:1px solid var(--soft);white-space:nowrap;}
+  td{padding:10px;border-bottom:1px solid var(--soft);vertical-align:middle;}
+  tr.l{cursor:pointer;} tr.l:hover td{background:var(--panel2);}
+  .n{text-align:right;white-space:nowrap;}
+  .pos{color:#15803d;font-weight:700;} .neg{color:#b91c1c;font-weight:700;} .zero{color:var(--muted);font-weight:700;}
+  .tag{display:inline-block;font-size:11.5px;font-weight:700;border-radius:999px;padding:2px 8px;margin-left:6px;}
+  .tag.am{color:#7a4a00;background:#FDF6E9;border:1px solid #f3d9a6;} .tag.in{color:var(--muted);background:var(--panel2);}
+  .muted{color:var(--muted);font-size:13px;}
+  .dia{display:grid;grid-template-columns:110px 1fr 70px 70px;gap:10px;padding:9px 0;border-bottom:1px solid var(--soft);font-size:14px;align-items:start;}
+  .dia .b{font-family:var(--mono);font-size:13px;color:var(--text);}
+  .dia .b s{color:#9aa3b0;}
+  .dia.prob{background:#FDF6E9;margin:0 -10px;padding:9px 10px;border-radius:8px;}
+  .voltar{margin-bottom:12px;}
+  .aviso{background:#fde8e8;color:#991b1b;border-radius:12px;padding:16px;}
+  .carregando{padding:40px;text-align:center;color:var(--muted);}
+  @media (max-width:700px){ .so-pc{display:none;} h1{font-size:28px;} td,th{padding:9px 6px;} .dia{grid-template-columns:86px 1fr 56px;} .dia .d2{display:none;} }
+</style>
+</head>
+<body>
+<header><i></i><b>IGREJA ADVENTISTA UNASP - EC</b></header>
+<main id="raiz"><div class="carregando">Carregando relatório...</div></main>
+<script>
+(function(){
+'use strict';
+const SUPABASE_URL = 'https://sxzvdnwytbdhycwzbxji.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_6rOzgGXVgobnNb-sy4rx9A_SGjR3v0r';
+const DIAS = ['dom','seg','ter','qua','qui','sex','sab'];
+const DIAS_NOME = { dom:'Dom', seg:'Seg', ter:'Ter', qua:'Qua', qui:'Qui', sex:'Sex', sab:'Sáb' };
+const MESES = ['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+const SEM = ['dom','seg','ter','qua','qui','sex','sáb'];
+const params = new URLSearchParams(location.search);
+const CODIGO = params.get('c') || '';
+const ST = { meses: +(params.get('meses') || 3), aluno: params.get('aluno') || '', setor: params.get('setor') || '', busca: '', inativos: false, dados: null };
+
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const z = n => String(n).padStart(2, '0');
+const chave = d => `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}`;
+const diaDe = iso => { const d = new Date(iso); return new Date(d.getFullYear(), d.getMonth(), d.getDate()); };
+const hhmm = iso => { const d = new Date(iso); return `${z(d.getHours())}:${z(d.getMinutes())}`; };
+const hoje = () => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), d.getDate()); };
+const soma = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+const dataBR = k => k.split('-').reverse().join('/');
+function fmtH(min, sinal){
+  const neg = min < 0; let m = Math.round(Math.abs(min)); const h = Math.floor(m / 60); m %= 60;
+  const t = m ? `${h}h${z(m)}` : `${h}h`;
+  if(!sinal) return (neg ? '-' : '') + t;
+  if(Math.round(Math.abs(min)) === 0) return '0h';
+  return (neg ? '-' : '+') + t;
+}
+const cor = m => m < -0.5 ? 'neg' : (m > 0.5 ? 'pos' : 'zero');
+
+/* ---- mesmas regras do app ---- */
+function segunda(d){ const k = (d.getDay() + 6) % 7; return new Date(d.getFullYear(), d.getMonth(), d.getDate() - k); }
+function pausa(a, d){ const k = chave(d); return (ST.dados.pausas || []).find(p => (!p.aluno_id || p.aluno_id === a.id) && k >= p.inicio && k <= p.fim); }
+function metaDia(a, d){
+  if(!a.horas_semana) return 0;
+  if(a.inicio_banco && chave(d) < a.inicio_banco) return 0;
+  if(pausa(a, d)) return 0;
+  const hs = +a.horas_semana;
+  if(a.por_demanda || !a.dias_semana || !a.dias_semana.length) return hs * 60 / 7;
+  let dias = a.dias_semana;
+  if(a.dias_semana_b && a.dias_semana_b.length && a.semana_a_ref){
+    const p = a.semana_a_ref.split('-'); const ref = segunda(new Date(+p[0], +p[1] - 1, +p[2]));
+    if(Math.abs(Math.round((segunda(d) - ref) / (7 * 864e5))) % 2 === 1) dias = a.dias_semana_b;
+  }
+  return dias.includes(DIAS[d.getDay()]) ? hs * 60 / dias.length : 0;
+}
+function porDia(regs){
+  const par = {}, dias = {};
+  regs.forEach(r => { if(r.par_id) (par[r.par_id] = par[r.par_id] || []).push(r); });
+  regs.forEach(r => { let k = chave(diaDe(r.ts)); if(r.par_id){ const e = par[r.par_id].find(x => x.tipo === 'entrada'); if(e) k = chave(diaDe(e.ts)); } (dias[k] = dias[k] || []).push(r); });
+  Object.values(dias).forEach(l => l.sort((a, b) => new Date(a.ts) - new Date(b.ts) || (a.id < b.id ? -1 : 1)));
+  return dias;
+}
+function calc(regs, passado){
+  const pares = {}, soltas = []; let mins = 0, aberto = null; const ign = {}; const mot = [];
+  regs.forEach(r => r.par_id ? (pares[r.par_id] = pares[r.par_id] || []).push(r) : soltas.push(r));
+  Object.values(pares).forEach(p => { const e = p.find(x => x.tipo === 'entrada'), s = p.find(x => x.tipo === 'saida'); if(e && s && new Date(s.ts) > new Date(e.ts)) mins += (new Date(s.ts) - new Date(e.ts)) / 6e4; });
+  soltas.forEach(r => {
+    if(hhmm(r.ts) === '00:00') mot.push('batida à meia-noite');
+    if(r.tipo === 'entrada'){ if(aberto){ ign[r.id] = 1; mot.push('entrada repetida'); } else aberto = r; }
+    else { if(!aberto){ ign[r.id] = 1; mot.push('saída sem entrada'); } else { mins += (new Date(r.ts) - new Date(aberto.ts)) / 6e4; aberto = null; } }
+  });
+  if(aberto && passado) mot.push('ficou sem saída');
+  return { mins, ign, mot: Array.from(new Set(mot)), aberto };
+}
+const nomeSetor = id => { const s = (ST.dados.setores || []).find(x => x.id === id); return s ? s.nome : (id || '—'); };
+function escala(a){
+  const hs = a.horas_semana ? `${+a.horas_semana}h/sem` : 'sem carga';
+  if(a.por_demanda) return hs + ' · por demanda';
+  if(!a.dias_semana || !a.dias_semana.length) return hs + ' · dias não cadastrados';
+  return hs + ' · ' + a.dias_semana.map(d => DIAS_NOME[d]).join(', ') + (a.dias_semana_b && a.dias_semana_b.length ? ' (alternada)' : '');
+}
+
+/* ---- dados ---- */
+function periodo(){ const h = hoje(); return { ini: new Date(h.getFullYear(), h.getMonth() - (ST.meses - 1), 1), fim: soma(h, 1) }; }
+async function carregar(){
+  const raiz = document.getElementById('raiz');
+  if(!CODIGO){ raiz.innerHTML = '<div class="aviso">Link incompleto. Peça o link do relatório para a administração.</div>'; return; }
+  raiz.innerHTML = '<div class="carregando">Carregando relatório...</div>';
+  const { ini, fim } = periodo();
+  try{
+    const r = await fetch(`${SUPABASE_URL}/rest/v1/rpc/pontos_relatorio_publico`, { method:'POST',
+      headers:{ apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY, 'Content-Type':'application/json' },
+      body: JSON.stringify({ p_codigo: CODIGO, p_inicio: chave(ini), p_fim: chave(fim) }) });
+    if(!r.ok){ let m = ''; try{ m = (await r.json()).message || ''; }catch(e){} throw new Error(/inválido|desativado/.test(m) ? 'Este link foi desativado ou não existe. Peça um link novo para a administração.' : (m || 'Não foi possível carregar.')); }
+    ST.dados = await r.json();
+    calcular(); desenhar();
+  }catch(e){ raiz.innerHTML = `<div class="aviso">${esc(e.message)}</div>`; }
+}
+function calcular(){
+  const D = ST.dados; const { ini, fim } = periodo(); const h = hoje();
+  const porAluno = {}; (D.registros || []).forEach(r => (porAluno[r.aluno_id] = porAluno[r.aluno_id] || []).push(r));
+  const rev = new Set((D.revisados || []).map(v => v.aluno_id + '|' + v.dia));
+  const banco = {}; (D.banco || []).forEach(b => banco[b.aluno_id] = b);
+  ST.meses_lista = []; for(let i = 0; i < ST.meses; i++){ const d = new Date(ini.getFullYear(), ini.getMonth() + i, 1); ST.meses_lista.push({ k: `${d.getFullYear()}-${z(d.getMonth() + 1)}`, nome: MESES[d.getMonth()] }); }
+  ST.linhas = (D.alunos || []).map(a => {
+    const pd = porDia(porAluno[a.id] || []); const mes = {}; let devia = 0, trab = 0, rv = 0; const dias = [];
+    for(let d = new Date(ini); d < fim; d = soma(d, 1)){
+      const k = chave(d); const regs = pd[k] || []; const c = calc(regs, d < h); const meta = metaDia(a, d); const p = pausa(a, d);
+      devia += meta; trab += c.mins; mes[k.slice(0, 7)] = (mes[k.slice(0, 7)] || 0) + c.mins;
+      const prob = c.mot.length && !rev.has(a.id + '|' + k);
+      if(prob) rv++;
+      if(regs.length || (meta > 0 && d < h) || (p && regs.length)) dias.push({ k, d, regs, c, meta, prob, pausa: p });
+    }
+    return { a, mes, devia, trab, rv, dias, banco: banco[a.id] ? +banco[a.id].saldo_min : null };
+  });
+}
+
+/* ---- tela ---- */
+function urlAtual(){
+  const u = new URL(location.href);
+  ['aluno','setor','meses'].forEach(k => u.searchParams.delete(k));
+  if(ST.meses !== 3) u.searchParams.set('meses', ST.meses);
+  if(ST.setor) u.searchParams.set('setor', ST.setor);
+  if(ST.aluno) u.searchParams.set('aluno', ST.aluno);
+  history.replaceState(null, '', u.pathname + u.search);
+}
+function desenhar(){
+  urlAtual();
+  const D = ST.dados; const raiz = document.getElementById('raiz');
+  const setores = D.setores || [];
+  const visiveis = ST.linhas.filter(l => (ST.inativos || l.a.ativo) && (!ST.setor || l.a.setor === ST.setor));
+  const filtroAlunos = `<select id="fAluno"><option value="">Todos os alunos</option>${visiveis.map(l => `<option value="${esc(l.a.id)}" ${ST.aluno === l.a.id ? 'selected' : ''}>${esc(l.a.nome)}</option>`).join('')}</select>`;
+  const gerado = new Date(D.gerado_em).toLocaleString('pt-BR', { day:'2-digit', month:'2-digit', year:'numeric', hour:'2-digit', minute:'2-digit' });
+  const topo = `<h1>Relatório de horas</h1>
+    <div class="sub">Trabalho Educativo · ${dataBR(D.inicio)} a ${dataBR(chave(soma(new Date(D.fim + 'T00:00:00'), -1)))} · atualizado em ${gerado}</div>
+    <div class="card filtros">
+      <div class="f"><label for="fMeses">Período</label><select id="fMeses"><option value="1" ${ST.meses === 1 ? 'selected' : ''}>Este mês</option><option value="3" ${ST.meses === 3 ? 'selected' : ''}>Últimos 3 meses</option><option value="6" ${ST.meses === 6 ? 'selected' : ''}>Últimos 6 meses</option><option value="12" ${ST.meses === 12 ? 'selected' : ''}>Últimos 12 meses</option></select></div>
+      <div class="f"><label for="fSetor">Setor</label><select id="fSetor"><option value="">Todos os setores</option>${setores.map(s => `<option value="${esc(s.id)}" ${ST.setor === s.id ? 'selected' : ''}>${esc(s.nome)}</option>`).join('')}</select></div>
+      <div class="f" style="flex:2 1 240px"><label for="fAluno">Aluno</label>${filtroAlunos}</div>
+      <button class="btn" id="bExcel">Baixar Excel</button>
+    </div>`;
+  if(ST.aluno){
+    const l = ST.linhas.find(x => x.a.id === ST.aluno);
+    raiz.innerHTML = topo + (l ? htmlAluno(l) : '<div class="aviso">Aluno não encontrado.</div>');
+  }else{
+    const tot = visiveis.filter(l => l.a.ativo).reduce((s, l) => s + l.trab, 0);
+    const devendo = visiveis.filter(l => l.a.ativo && l.banco !== null && l.banco < -0.5).length;
+    const rv = visiveis.reduce((s, l) => s + l.rv, 0);
+    raiz.innerHTML = topo + `
+      <div class="stats">
+        <div class="stat e"><div class="r">Horas no período</div><div class="v">${fmtH(tot)}</div><div class="r">${visiveis.filter(l => l.a.ativo).length} alunos ativos</div></div>
+        <div class="stat"><div class="r">Devendo horas hoje</div><div class="v neg">${devendo}</div><div class="r">banco de horas negativo</div></div>
+        <div class="stat"><div class="r">Dias para revisar</div><div class="v" style="color:#9a5b00">${rv}</div><div class="r">batidas estranhas no período</div></div>
+      </div>
+      <div class="card"><div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:8px">
+        <input type="text" id="fBusca" placeholder="Buscar aluno" value="${esc(ST.busca)}" style="flex:1 1 220px;width:auto">
+        <label style="display:flex;align-items:center;gap:6px;font-size:14px;color:var(--muted)"><input type="checkbox" id="fInativos" ${ST.inativos ? 'checked' : ''} style="width:20px;min-height:0"> Mostrar inativos</label></div>
+      <div class="tab"><table><thead><tr><th>Aluno</th><th class="so-pc">Setor</th><th class="so-pc">Escala</th>
+        ${ST.meses_lista.map(m => `<th class="n so-pc">${m.nome}</th>`).join('')}<th class="n">Total</th><th class="n so-pc">Devia</th><th class="n">Banco hoje</th></tr></thead>
+        <tbody id="tCorpo">${linhasTabela(visiveis)}</tbody></table></div></div>`;
+    const b = document.getElementById('fBusca');
+    b.oninput = () => { ST.busca = b.value; document.getElementById('tCorpo').innerHTML = linhasTabela(visiveis); };
+    document.getElementById('fInativos').onchange = e => { ST.inativos = e.target.checked; desenhar(); };
+  }
+  document.getElementById('fMeses').onchange = e => { ST.meses = +e.target.value; carregar(); };
+  document.getElementById('fSetor').onchange = e => { ST.setor = e.target.value; ST.aluno = ''; desenhar(); };
+  document.getElementById('fAluno').onchange = e => { ST.aluno = e.target.value; desenhar(); window.scrollTo(0, 0); };
+  document.getElementById('bExcel').onclick = baixarExcel;
+}
+function linhasTabela(lista){
+  const t = ST.busca.trim().toLowerCase();
+  const l2 = lista.filter(l => !t || l.a.nome.toLowerCase().includes(t));
+  if(!l2.length) return `<tr><td colspan="${6 + ST.meses_lista.length}" class="muted" style="text-align:center;padding:30px">Nenhum aluno encontrado.</td></tr>`;
+  return l2.map(l => `<tr class="l" onclick="window.__verAluno('${esc(l.a.id)}')">
+    <td><b>${esc(l.a.nome)}</b>${!l.a.ativo ? '<span class="tag in">inativo</span>' : ''}${l.rv ? `<span class="tag am">${l.rv} p/ revisar</span>` : ''}</td>
+    <td class="so-pc">${esc(nomeSetor(l.a.setor))}</td><td class="so-pc muted">${esc(escala(l.a))}</td>
+    ${ST.meses_lista.map(m => `<td class="n so-pc">${fmtH(l.mes[m.k] || 0)}</td>`).join('')}
+    <td class="n"><b>${fmtH(l.trab)}</b></td><td class="n so-pc">${fmtH(l.devia)}</td>
+    <td class="n">${l.banco === null ? '<span class="muted">—</span>' : `<span class="${cor(l.banco)}">${fmtH(l.banco, true)}</span>`}</td></tr>`).join('');
+}
+window.__verAluno = id => { ST.aluno = id; desenhar(); window.scrollTo(0, 0); };
+function htmlAluno(l){
+  const a = l.a; const saldoP = l.trab - l.devia;
+  const dias = l.dias.slice().reverse();
+  return `<button class="btn voltar" onclick="window.__verAluno('')">‹ Todos os alunos</button>
+    <div class="card"><div style="font-family:var(--display);font-weight:800;font-size:24px">${esc(a.nome)}</div>
+      <div class="muted">${esc(nomeSetor(a.setor))}${a.bolsa ? ' · bolsa ' + esc(a.bolsa) : ''} · ${esc(escala(a))}${!a.ativo ? ' · inativo' : ''}</div></div>
+    <div class="stats">
+      <div class="stat e"><div class="r">Trabalhou no período</div><div class="v">${fmtH(l.trab)}</div><div class="r">devia ${fmtH(l.devia)}</div></div>
+      <div class="stat"><div class="r">Saldo do período</div><div class="v ${cor(saldoP)}">${fmtH(saldoP, true)}</div></div>
+      <div class="stat"><div class="r">Banco de horas hoje</div><div class="v ${l.banco === null ? 'zero' : cor(l.banco)}">${l.banco === null ? '—' : fmtH(l.banco, true)}</div><div class="r">desde o início do banco</div></div>
+      ${ST.meses_lista.map(m => `<div class="stat"><div class="r" style="text-transform:capitalize">${m.nome}</div><div class="v" style="color:var(--accent)">${fmtH(l.mes[m.k] || 0)}</div></div>`).join('')}
+    </div>
+    <div class="card"><h2 style="margin:0 0 6px;font-size:18px;color:var(--accent)">Dia a dia</h2>
+      <div class="muted" style="margin-bottom:8px">Batidas riscadas não entram na conta. Dias em amarelo estão para revisar.</div>
+      <div class="dia muted" style="font-size:12.5px"><span>Dia</span><span>Batidas</span><span class="n">Fez</span><span class="n d2">Devia</span></div>
+      ${dias.length ? dias.map(x => `<div class="dia ${x.prob ? 'prob' : ''}"><span>${SEM[x.d.getDay()]} ${dataBR(x.k).slice(0, 5)}</span>
+        <span><span class="b">${x.regs.length ? x.regs.map(r => (x.c.ign[r.id] ? '<s>' : '') + (r.tipo === 'entrada' ? 'E ' : 'S ') + hhmm(r.ts) + (x.c.ign[r.id] ? '</s>' : '')).join(' · ') : (x.pausa ? esc(x.pausa.motivo || 'folga') : '<span class="neg">faltou</span>')}</span>
+          ${x.prob ? `<div class="muted" style="color:#7a4a00">${esc(x.c.mot.join(', '))}</div>` : ''}</span>
+        <span class="n"><b>${fmtH(x.c.mins)}</b></span><span class="n d2 muted">${fmtH(x.meta)}</span></div>`).join('') : '<div class="muted" style="padding:16px 0">Nenhum registro no período.</div>'}
+    </div>`;
+}
+function baixarExcel(){
+  const go = XLSX => {
+    const lista = ST.linhas.filter(l => (ST.inativos || l.a.ativo) && (!ST.setor || l.a.setor === ST.setor) && (!ST.aluno || l.a.id === ST.aluno));
+    const resumo = lista.map(l => { const o = { 'Nome': l.a.nome, 'Setor': nomeSetor(l.a.setor), 'Escala': escala(l.a), 'Situação': l.a.ativo ? 'Ativo' : 'Inativo' };
+      ST.meses_lista.forEach(m => o[`${m.nome} (h)`] = Math.round((l.mes[m.k] || 0) / 60 * 100) / 100);
+      o['Total (h)'] = Math.round(l.trab / 60 * 100) / 100; o['Devia (h)'] = Math.round(l.devia / 60 * 100) / 100;
+      o['Saldo do período (h)'] = Math.round((l.trab - l.devia) / 60 * 100) / 100; o['Banco de horas hoje (h)'] = l.banco === null ? '' : Math.round(l.banco / 60 * 100) / 100; o['Dias para revisar'] = l.rv; return o; });
+    const dias = []; lista.forEach(l => l.dias.forEach(x => dias.push({ 'Nome': l.a.nome, 'Data': dataBR(x.k), 'Batidas': x.regs.map(r => (r.tipo === 'entrada' ? 'E ' : 'S ') + hhmm(r.ts) + (x.c.ign[r.id] ? ' (ignorada)' : '')).join('  '),
+      'Fez (h)': Math.round(x.c.mins / 60 * 100) / 100, 'Devia (h)': Math.round(x.meta / 60 * 100) / 100, 'Observação': x.prob ? x.c.mot.join(', ') : (x.pausa ? x.pausa.motivo : '') })));
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(resumo), 'Resumo');
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(dias.length ? dias : [{ Nome: 'Nenhum registro' }]), 'Por dia');
+    XLSX.writeFile(wb, `relatorio-horas-${chave(hoje())}.xlsx`);
+  };
+  if(window.XLSX) return go(window.XLSX);
+  const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'; s.onload = () => go(window.XLSX); document.head.appendChild(s);
+}
+carregar();
+})();
+</script>
+</body>
+</html>
