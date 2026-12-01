@@ -83,11 +83,19 @@ h2{font-size:12px;color:var(--mut);margin:14px 0 6px;font-weight:700}h2:first-ch
 .limpa .tudo{color:#ff8a8a}
 .limpa button.on{background:var(--verm);border-color:var(--verm)}
 .midias{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}
-.meio{display:grid;grid-template-rows:minmax(0,1fr) auto;border-right:1px solid var(--ln);min-height:0}
+.meio{display:grid;grid-template-rows:minmax(0,1fr) auto auto;border-right:1px solid var(--ln);min-height:0}
 .meio .slides{border:0;min-height:0}
 .bin{border-top:1px solid var(--ln);background:#0f1114;padding:10px 12px;max-height:230px;overflow:auto}
 .binTop{display:flex;align-items:center;gap:10px;margin-bottom:8px;flex-wrap:wrap}.binTop .dica{flex:1}.binTop button{min-height:34px;padding:4px 10px}
 .biblio{max-height:38vh;overflow:auto}
+/* linha entre os slides e as mídias: arraste para cima/baixo para mudar o tamanho de cada parte */
+.divisor{height:12px;margin:-6px 0;position:relative;z-index:2;cursor:row-resize;touch-action:none}
+.divisor:before{content:"";position:absolute;left:0;right:0;top:5px;height:2px;background:transparent;transition:background .15s}
+.divisor:after{content:"";position:absolute;left:50%;top:3px;width:42px;height:6px;margin-left:-21px;border-radius:3px;background:var(--ln)}
+.divisor:hover:before,.divisor.arrastando:before{background:var(--ouro)}
+.divisor:hover:after,.divisor.arrastando:after{background:var(--ouro)}
+.meio.tamFixo .bin{max-height:none}
+body.arrastandoDiv{cursor:row-resize;user-select:none}
 .md .add{position:absolute;top:3px;left:3px;font-size:11px;background:#000b;border-radius:5px;padding:2px 6px;font-weight:700}
 .md{padding:0;border-radius:6px;overflow:hidden;aspect-ratio:16/9;position:relative;border:2px solid var(--ln);min-height:0}
 .md.on{border-color:var(--ouro)}.md>img,.md>video,.md>div{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
@@ -116,7 +124,7 @@ body.saida{background:#000;cursor:none}
 body.saida .tela{position:fixed;inset:0;aspect-ratio:auto;border-radius:0}
 #dica{position:fixed;inset:auto 0 24px 0;margin:auto;width:max-content;max-width:90vw;background:#1D3A5Cee;color:#fff;padding:12px 18px;border-radius:10px;font-size:16px;cursor:pointer}
 @media(max-width:1000px){.mesa{grid-template-columns:220px minmax(0,1fr)}.mesa .dir{grid-column:1/-1;order:-1;border-bottom:1px solid var(--ln)}}
-@media(max-width:700px){.mesa{display:flex;flex-direction:column;height:auto}.col,.meio{border-right:0;border-bottom:1px solid var(--ln)}.mesa .esq{order:2}.bin{max-height:none}.grade{grid-template-columns:1fr 1fr;gap:8px}.ipad{grid-template-columns:1fr}}
+@media(max-width:700px){.divisor{display:none}.mesa{display:flex;flex-direction:column;height:auto}.col,.meio{border-right:0;border-bottom:1px solid var(--ln)}.mesa .esq{order:2}.bin{max-height:none}.grade{grid-template-columns:1fr 1fr;gap:8px}.ipad{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -166,7 +174,8 @@ body.saida .tela{position:fixed;inset:0;aspect-ratio:auto;border-radius:0}
     <div class="grade" id="grade"></div>
     <p class="dica" style="margin-top:16px">Teclado: <kbd>→</kbd> ou <kbd>espaço</kbd> próximo · <kbd>←</kbd> anterior · <kbd>T</kbd> limpar slide · <kbd>F</kbd> limpar mídia · <kbd>L</kbd> logo · <kbd>Esc</kbd> limpar tudo</p>
    </div>
-   <div class="bin">
+   <div class="divisor" id="divisor" role="separator" aria-orientation="horizontal" title="Arraste para cima ou para baixo para mudar o tamanho das músicas e das mídias. Dois cliques voltam ao normal."></div>
+   <div class="bin" id="bin">
     <div class="binTop"><b>Mídias</b><span class="dica">Clique para mostrar no telão (a letra fica por cima)</span>
      <input type="file" id="arq" accept="image/*,video/*" multiple hidden><button id="btnArq">+ Imagem ou vídeo</button></div>
     <div class="midias" id="midias"></div>
@@ -664,6 +673,40 @@ $('inSenha').addEventListener('keydown', e => { if(e.key === 'Enter') $('btnEntr
   const p = ler('papel', null);
   if(p && await temLogin() && (p === 'mac' || ler('codIpad', '')) && await temAcesso()){ mostrar(p); return; }
   $('inicio').classList.remove('hidden');
+})();
+
+/* Arrastar a linha entre os slides (músicas) e as mídias. O tamanho fica guardado neste computador. */
+(function(){
+  const div = $('divisor'), bin = $('bin'), meio = div && div.parentElement;
+  if(!div || !bin) return;
+  const MIN = 70;
+  const aplicar = h => {
+    if(!h){ meio.classList.remove('tamFixo'); bin.style.height = ''; return; }
+    if(!meio.clientHeight) return; // ainda escondido (antes do login): aplica quando aparecer
+    const max = Math.max(MIN, meio.clientHeight - 120);
+    h = Math.round(Math.min(max, Math.max(MIN, h)));
+    meio.classList.add('tamFixo'); bin.style.height = h + 'px';
+    return h;
+  };
+  const salvo = ler('alturaMidias', 0);
+  if(salvo) requestAnimationFrame(() => aplicar(salvo));
+  // quando a mesa aparece (depois de entrar) ou muda de tamanho, aplica o tamanho guardado
+  try{ new ResizeObserver(() => { if(ini) return; const h = ler('alturaMidias', 0); if(h) aplicar(h); }).observe(meio); }catch(e){}
+  let ini = null;
+  div.addEventListener('pointerdown', e => {
+    e.preventDefault();
+    ini = { y: e.clientY, h: bin.getBoundingClientRect().height };
+    div.setPointerCapture(e.pointerId);
+    div.classList.add('arrastando'); document.body.classList.add('arrastandoDiv');
+  });
+  div.addEventListener('pointermove', e => { if(ini) aplicar(ini.h + (ini.y - e.clientY)); });
+  const fim = () => {
+    if(!ini) return; ini = null;
+    div.classList.remove('arrastando'); document.body.classList.remove('arrastandoDiv');
+    guardar('alturaMidias', Math.round(bin.getBoundingClientRect().height));
+  };
+  div.addEventListener('pointerup', fim); div.addEventListener('pointercancel', fim);
+  div.addEventListener('dblclick', () => { aplicar(0); guardar('alturaMidias', 0); });
 })();
 }
 </script>
