@@ -1159,7 +1159,8 @@ function desenharAluno(){
     const dentro = !!cHoje.aberto;
     blocoBater = `<div class="pt-bater"><div class="st">${dentro ? 'Você está trabalhando desde ' + hhmm(cHoje.aberto.ts) : (cHoje.mins ? `Hoje você já fez ${fmtH(cHoje.mins)}` : 'Você ainda não bateu a entrada hoje')}</div>
       <button class="grande ${dentro ? 'sair' : ''}" onclick="ptMeuPonto(this)">${dentro ? 'Bater saída' : 'Bater entrada'}</button>
-      <div class="info">${metaHoje ? `Hoje é dia de trabalho: você deve ${fmtH(metaHoje)}.` : 'Hoje não é dia da sua escala.'}</div></div>`;
+      <div class="info">${metaHoje ? `Hoje é dia de trabalho: você deve ${fmtH(metaHoje)}.` : 'Hoje não é dia da sua escala.'}</div>
+      <button onclick="ptPedirAjuste()" style="margin-top:12px;min-height:44px;border:1px solid rgba(255,255,255,.4);border-radius:12px;background:none;color:#fff;font:inherit;font-size:15px;font-weight:700;padding:0 18px;cursor:pointer">Esqueci de bater o ponto</button></div>`;
   }
   const b = PT.meuBanco; const saldo = b ? +b.saldo_min : null;
   const antes = PT.meuBancoAntes ? +PT.meuBancoAntes.saldo_min : null;
