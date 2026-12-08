@@ -109,6 +109,16 @@ pre.msg{white-space:pre-wrap;background:var(--soft);border-radius:10px;padding:1
 .doc-cab{cursor:pointer;user-select:none}
 .doc-cab:hover{filter:brightness(1.15)}
 .doc-cab .seta{display:inline-block;width:1em}
+.wpanel{padding:12px 18px;gap:12px}
+.wcab{display:flex;align-items:center;justify-content:space-between;gap:10px;cursor:pointer;user-select:none}
+.wcab b{font-size:16px;color:var(--brand)}
+.wcab .seta{display:inline-block;width:1em}
+.wcab-dir{display:inline-flex;align-items:center;gap:10px}
+.wpend{background:#C0392B;color:#fff;border-radius:99px;padding:2px 10px;font-weight:800;font-size:13px}
+.wbola{width:10px;height:10px;border-radius:50%;background:#C0392B;display:inline-block}
+.wbola.on{background:#1E8E4E}
+.wcorpo{display:grid;gap:12px}
+.wcorpo.hidden{display:none}
 .doc .rod{padding:10px 16px 14px;font-size:13px;color:var(--muted)}
 .ex{font-size:13px;color:var(--muted)}
 .vazio{color:var(--muted);text-align:center;padding:24px}
@@ -568,8 +578,16 @@ function painelWhatsHTML(){
   const doPaciente = respostas.filter(r => !r.de || r.de === 'paciente');
   const ult = doPaciente[0];
   const doClaude = respostas.filter(r => r.de === 'claude').slice(0, 8);
-  return `<div class="panel">
-    <div class="row" style="justify-content:space-between"><h2>Respostas do WhatsApp</h2><div>${statusRoboHTML()}</div></div>
+  const aberto = whatsAberto;
+  const ok = robo && robo.conectado && robo.visto_em && (Date.now() - new Date(robo.visto_em).getTime()) < 4 * 60000;
+  return `<div class="panel wpanel">
+    <div class="wcab" role="button" tabindex="0" aria-expanded="${aberto}" title="Clique para abrir ou fechar" onclick="alternarWhats()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}">
+      <b><span class="seta">${aberto ? '▾' : '▸'}</span> Respostas do WhatsApp</b>
+      <span class="wcab-dir">${pend.length ? `<span class="wpend" title="${pend.length} mensagem(ns) para a equipe resolver">💬 ${pend.length}</span>` : ''}
+        <span class="wbola ${ok ? 'on' : ''}" title="${ok ? 'Notebook conectado' : 'Notebook desligado ou WhatsApp desconectado'}"></span></span>
+    </div>
+    <div class="wcorpo${aberto ? '' : ' hidden'}">
+    <div class="row">${statusRoboHTML()}</div>
     <p class="ex">O botão <b>WhatsApp</b> de cada paciente manda a confirmação sozinho pelo WhatsApp do notebook${robo && robo.numero ? ', número ' + esc(fmtTel(String(robo.numero).replace(/^55/, ''))) + ',' : ''} uma de cada vez, com intervalo. Quando o paciente responde SIM, fica Confirmado sozinho; quem responde NÃO fica Cancelado e aparece aqui. "abrir" abre a conversa no WhatsApp deste aparelho, como antes.</p>
     ${pend.length ? `<div class="row" style="justify-content:space-between"><b>${pend.length} para a equipe ver</b><button class="sbtn" onclick="vistoTodos()">Marcar todas como vistas</button></div>
       <div class="wlista">${pend.map(r => `<div class="witem"><div><b>${esc(nome(r))}</b> <span class="ex">· ${esc(fmtTel(String(r.telefone).replace(/^55/, '')))} · ${hora(r.recebido_em)}</span>
@@ -582,7 +600,14 @@ function painelWhatsHTML(){
         <span class="chip ${r.entendido === 'cancelado' ? 'c-x' : r.entendido === 'confirmado' ? 'c-ok' : 'c-wait'}" style="margin-left:6px">${r.entendido === 'confirmado' ? 'Confirmou' : r.entendido === 'cancelado' ? 'Cancelou' : 'Só respondeu'}</span>
         <div class="ex" style="margin-top:4px">${esc(String(r.acao || '').replace(/^Claude: ?/, ''))}</div>
         ${r.texto && r.texto !== '(sem resposta)' ? `<q>${esc(r.texto)}</q>` : ''}</div></div>`).join('')}</div></div>` : ''}
+    </div>
   </div>`;
+}
+let whatsAberto = (() => { try{ return localStorage.getItem('mm.whatsAberto') === '1'; }catch(e){ return false; } })();
+function alternarWhats(){
+  whatsAberto = !whatsAberto;
+  try{ localStorage.setItem('mm.whatsAberto', whatsAberto ? '1' : '0'); }catch(e){}
+  mostrarAba();
 }
 async function vistoResposta(id){
   try{ await api(`mm_whats_respostas?id=eq.${id}`, { method:'PATCH', prefer:'return=minimal', body:{ visto:true } });

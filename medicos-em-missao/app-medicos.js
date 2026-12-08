@@ -288,8 +288,16 @@ function painelWhatsHTML(){
   const doPaciente = respostas.filter(r => !r.de || r.de === 'paciente');
   const ult = doPaciente[0];
   const doClaude = respostas.filter(r => r.de === 'claude').slice(0, 8);
-  return `<div class="panel">
-    <div class="row" style="justify-content:space-between"><h2>Respostas do WhatsApp</h2><div>${statusRoboHTML()}</div></div>
+  const aberto = whatsAberto;
+  const ok = robo && robo.conectado && robo.visto_em && (Date.now() - new Date(robo.visto_em).getTime()) < 4 * 60000;
+  return `<div class="panel wpanel">
+    <div class="wcab" role="button" tabindex="0" aria-expanded="${aberto}" title="Clique para abrir ou fechar" onclick="MM.alternarWhats()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}">
+      <b><span class="seta">${aberto ? '▾' : '▸'}</span> Respostas do WhatsApp</b>
+      <span class="wcab-dir">${pend.length ? `<span class="wpend" title="${pend.length} mensagem(ns) para a equipe resolver">💬 ${pend.length}</span>` : ''}
+        <span class="wbola ${ok ? 'on' : ''}" title="${ok ? 'Notebook conectado' : 'Notebook desligado ou WhatsApp desconectado'}"></span></span>
+    </div>
+    <div class="wcorpo${aberto ? '' : ' hidden'}">
+    <div class="row">${statusRoboHTML()}</div>
     <p class="ex">O botão <b>WhatsApp</b> de cada paciente manda a confirmação sozinho pelo WhatsApp do notebook${robo && robo.numero ? ', número ' + esc(fmtTel(String(robo.numero).replace(/^55/, ''))) + ',' : ''} uma de cada vez, com intervalo. Quando o paciente responde SIM, fica Confirmado sozinho; quem responde NÃO fica Cancelado e aparece aqui. "abrir" abre a conversa no WhatsApp deste aparelho, como antes.</p>
     ${pend.length ? `<div class="row" style="justify-content:space-between"><b>${pend.length} para a equipe ver</b><button class="sbtn" onclick="MM.vistoTodos()">Marcar todas como vistas</button></div>
       <div class="wlista">${pend.map(r => `<div class="witem"><div><b>${esc(nome(r))}</b> <span class="ex">· ${esc(fmtTel(String(r.telefone).replace(/^55/, '')))} · ${hora(r.recebido_em)}</span>
@@ -302,7 +310,14 @@ function painelWhatsHTML(){
         <span class="chip ${r.entendido === 'cancelado' ? 'c-x' : r.entendido === 'confirmado' ? 'c-ok' : 'c-wait'}" style="margin-left:6px">${r.entendido === 'confirmado' ? 'Confirmou' : r.entendido === 'cancelado' ? 'Cancelou' : 'Só respondeu'}</span>
         <div class="ex" style="margin-top:4px">${esc(String(r.acao || '').replace(/^Claude: ?/, ''))}</div>
         ${r.texto && r.texto !== '(sem resposta)' ? `<q>${esc(r.texto)}</q>` : ''}</div></div>`).join('')}</div></div>` : ''}
+    </div>
   </div>`;
+}
+let whatsAberto = (() => { try{ return localStorage.getItem('mm.whatsAberto') === '1'; }catch(e){ return false; } })();
+function alternarWhats(){
+  whatsAberto = !whatsAberto;
+  try{ localStorage.setItem('mm.whatsAberto', whatsAberto ? '1' : '0'); }catch(e){}
+  mostrarAba();
 }
 async function vistoResposta(id){
   try{ await api(`mm_whats_respostas?id=eq.${id}`, { method:'PATCH', prefer:'return=minimal', body:{ visto:true } });
@@ -705,6 +720,16 @@ const CSS_MM = `#paginaMedicos{--line:#DCE2EA;--card:#fff;--fg:#1A2433;--brand:#
 #paginaMedicos .doc-cab{cursor:pointer;user-select:none}
 #paginaMedicos .doc-cab:hover{filter:brightness(1.15)}
 #paginaMedicos .doc-cab .seta{display:inline-block;width:1em}
+#paginaMedicos .wpanel{padding:12px 18px;gap:12px}
+#paginaMedicos .wcab{display:flex;align-items:center;justify-content:space-between;gap:10px;cursor:pointer;user-select:none}
+#paginaMedicos .wcab b{font-size:16px;color:var(--brand)}
+#paginaMedicos .wcab .seta{display:inline-block;width:1em}
+#paginaMedicos .wcab-dir{display:inline-flex;align-items:center;gap:10px}
+#paginaMedicos .wpend{background:#C0392B;color:#fff;border-radius:99px;padding:2px 10px;font-weight:800;font-size:13px}
+#paginaMedicos .wbola{width:10px;height:10px;border-radius:50%;background:#C0392B;display:inline-block}
+#paginaMedicos .wbola.on{background:#1E8E4E}
+#paginaMedicos .wcorpo{display:grid;gap:12px}
+#paginaMedicos .wcorpo.hidden{display:none}
 `;
 function injetarEstilo(){
   if(document.getElementById('estiloMedicos')) return;
@@ -749,5 +774,5 @@ document.addEventListener('visibilitychange', () => {
   if(document.visibilityState === 'visible' && cultoAtual === 'medicos' && document.getElementById('mmTab')
      && !(document.activeElement && document.activeElement.matches('input,textarea,select'))) carregarTudo();
 });
-window.MM = { abrirTodosMedicos, adicionarManual, adicionarPaciente, alternarMedico, apagarEvento, apagarVencidas, buscarIns, copiar, definirAtivo, enviarConfirmacao, enviarParceiros, excluirDadosPessoa, mudarStatus, novoMedico, removerIns, removerMedico, retirarPaciente, salvarDepois, salvarEvento, salvarIns, salvarMedico, trocarPaciente, usarNaReserva, verFoto, vistoResposta, vistoTodos, trocarEvento, novoEvento, carregarTudo, irAba };
+window.MM = { abrirTodosMedicos, adicionarManual, adicionarPaciente, alternarMedico, alternarWhats, apagarEvento, apagarVencidas, buscarIns, copiar, definirAtivo, enviarConfirmacao, enviarParceiros, excluirDadosPessoa, mudarStatus, novoMedico, removerIns, removerMedico, retirarPaciente, salvarDepois, salvarEvento, salvarIns, salvarMedico, trocarPaciente, usarNaReserva, verFoto, vistoResposta, vistoTodos, trocarEvento, novoEvento, carregarTudo, irAba };
 })();
