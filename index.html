@@ -1880,6 +1880,9 @@ body.lateral.menu-c3:not(.celular) .conta-lateral{padding-top:6px}
     <!-- ---------- Pontos do Trabalho Educativo (arquivo /pontos/app-pontos.js) ---------- -->
     <div id="paginaPontos" class="hidden"></div>
 
+    <!-- ---------- Médicos em Missão: painel da equipe (arquivo /medicos-em-missao/app-medicos.js) ---------- -->
+    <div id="paginaMedicos" class="hidden"></div>
+
     <!-- ---------- Escala de midia (antes era o app Lovable) ---------- -->
     <div id="paginaEscala" class="hidden">
       <div class="subabas" id="subabasEscala" role="tablist">
@@ -5895,7 +5898,7 @@ function montarAbas(){
     const b = document.createElement('button');
     b.textContent = 'Médicos em Missão';
     b.title = 'Painel de inscrições do Médicos em Missão';
-    b.onclick = () => { location.href = '/medicos-em-missao/admin.html'; };
+    b.onclick = () => { if(window.abrirMedicos) window.abrirMedicos(); else location.href = '/medicos-em-missao/admin.html'; };
     b.dataset.culto = 'medicos';
     abas.appendChild(b);
   }
@@ -6644,7 +6647,9 @@ function mostrarPaginaSemEfeito(qual){
   document.getElementById('paginaSorteio').classList.toggle('hidden',      qual !== 'sorteio');
   document.getElementById('paginaEscala').classList.toggle('hidden',       qual !== 'escala');
   document.getElementById('paginaPontos').classList.toggle('hidden',       qual !== 'pontos');
+  document.getElementById('paginaMedicos').classList.toggle('hidden',      qual !== 'medicos');
   if(qual !== 'pontos' && window.pontosSair) window.pontosSair();
+  if(qual !== 'medicos' && window.medicosSair) window.medicosSair();
 }
 
 /* =====================================================================
@@ -13016,5 +13021,6 @@ async function verificarRoteiroRemoto(antesDeSalvar){
 document.addEventListener('visibilitychange', () => { if(document.hidden && sujo && emEdicao && emEdicao.id && !salvando){ try{ salvarRoteiro(true); }catch(e){} } });
 </script>
 <script src="/pontos/app-pontos.js?v=20261201o"></script>
+<script src="/medicos-em-missao/app-medicos.js?v=20261208a"></script>
 </body>
 </html>
