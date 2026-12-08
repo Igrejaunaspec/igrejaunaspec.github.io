@@ -747,8 +747,8 @@ const CSS_MM = `#paginaMedicos{--line:#DCE2EA;--card:#fff;--fg:#1A2433;--brand:#
 #paginaMedicos .stat.on{background:var(--brand);border-color:var(--brand)}
 #paginaMedicos .stat.on b,#paginaMedicos .stat.on span{color:#fff}
 @media (hover:hover) and (pointer:fine){
-#paginaMedicos .sbtn,#paginaMedicos .wa,#paginaMedicos .stat,#paginaMedicos .witem,#paginaMedicos .panel.doc,#paginaMedicos .wpanel{transition:transform .28s cubic-bezier(.2,.8,.2,1), box-shadow .28s cubic-bezier(.2,.8,.2,1), background-color .16s ease, border-color .16s ease}
-#paginaMedicos .sbtn:not([disabled]):hover,#paginaMedicos .wa:hover,#paginaMedicos .stat:hover{transform:scale(var(--flutua,1.035));box-shadow:0 0 0 1px rgba(20,32,52,.04),0 3px 10px rgba(20,32,52,.10),0 10px 32px rgba(20,32,52,.16)}
+#paginaMedicos select,#paginaMedicos .sbtn,#paginaMedicos .wa,#paginaMedicos .stat,#paginaMedicos .witem,#paginaMedicos .panel.doc,#paginaMedicos .wpanel{transition:transform .28s cubic-bezier(.2,.8,.2,1), box-shadow .28s cubic-bezier(.2,.8,.2,1), background-color .16s ease, border-color .16s ease}
+#paginaMedicos select:not(:disabled):hover,#paginaMedicos .sbtn:not([disabled]):hover,#paginaMedicos .wa:hover,#paginaMedicos .stat:hover{transform:scale(var(--flutua,1.035));box-shadow:0 0 0 1px rgba(20,32,52,.04),0 3px 10px rgba(20,32,52,.10),0 10px 32px rgba(20,32,52,.16)}
 #paginaMedicos .witem:hover,#paginaMedicos .panel.doc:has(> .doc-cab:hover),#paginaMedicos .wpanel:has(> .wcab:hover){transform:translateY(-3px) scale(var(--flutua,1.006));box-shadow:0 0 0 1px rgba(20,32,52,.04),0 3px 10px rgba(20,32,52,.10),0 10px 32px rgba(20,32,52,.16)}
 #paginaMedicos .doc-cab:hover{filter:none}
 }
@@ -798,7 +798,7 @@ document.addEventListener('visibilitychange', () => {
 });
 /* "flutuar" igual ao do Calendário: itens largos crescem no máximo ~8px de cada lado */
 document.addEventListener('mouseover', e => {
-  const el = e.target && e.target.closest ? e.target.closest('#paginaMedicos .sbtn,#paginaMedicos .wa,#paginaMedicos .stat,#paginaMedicos .witem,#paginaMedicos .panel.doc,#paginaMedicos .wpanel') : null;
+  const el = e.target && e.target.closest ? e.target.closest('#paginaMedicos select,#paginaMedicos .sbtn,#paginaMedicos .wa,#paginaMedicos .stat,#paginaMedicos .witem,#paginaMedicos .panel.doc,#paginaMedicos .wpanel') : null;
   if(!el || el.dataset.flutuaW == el.offsetWidth) return;
   const w = el.offsetWidth || 1, h = el.offsetHeight || 1;
   el.style.setProperty('--flutua', Math.min(1.035, 1 + 16 / Math.max(w, h)).toFixed(4));
