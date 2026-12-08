@@ -554,7 +554,8 @@ function painelWhatsHTML(){
     <p class="ex">O botão <b>WhatsApp</b> de cada paciente manda a confirmação sozinho pelo WhatsApp do notebook${robo && robo.numero ? ', número ' + esc(fmtTel(String(robo.numero).replace(/^55/, ''))) + ',' : ''} uma de cada vez, com intervalo. Quando o paciente responde SIM, fica Confirmado sozinho; quem responde NÃO fica Cancelado e aparece aqui. "abrir" abre a conversa no WhatsApp deste aparelho, como antes.</p>
     ${pend.length ? `<div class="row" style="justify-content:space-between"><b>${pend.length} para a equipe ver</b><button class="sbtn" onclick="vistoTodos()">Marcar todas como vistas</button></div>
       <div class="wlista">${pend.map(r => `<div class="witem"><div><b>${esc(nome(r))}</b> <span class="ex">· ${esc(fmtTel(String(r.telefone).replace(/^55/, '')))} · ${hora(r.recebido_em)}</span>
-        <q>${esc(r.texto)}</q><span class="chip ${r.entendido === 'nao' ? 'c-x' : 'c-gold'}" style="margin-top:6px">${esc(r.acao)}</span></div>
+        <q>${esc(r.texto)}</q><span class="chip ${r.entendido === 'nao' ? 'c-x' : 'c-gold'}" style="margin-top:6px">${esc(r.acao)}</span>
+        ${r.claude_em ? `<div class="ex" style="margin-top:6px">🤖 O Claude viu às ${hora(r.claude_em)} e deixou para a equipe${r.claude_nota ? ': ' + esc(r.claude_nota) : ''}</div>` : ''}</div>
         <button class="sbtn" onclick="vistoResposta('${r.id}')">Visto</button></div>`).join('')}</div>`
       : `<p class="ex">${doPaciente.length ? `Nada pendente. ${doPaciente.length} resposta(s) recebida(s) neste evento; a última às ${hora(ult.recebido_em)}.` : 'Nenhuma resposta recebida ainda neste evento.'}</p>`}
     ${doClaude.length ? `<div><b>Resolvidas pelo Claude</b> <span class="ex">(de hora em hora, das 8h às 20h; confira e corrija se precisar)</span>
