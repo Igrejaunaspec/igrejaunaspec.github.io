@@ -9,7 +9,7 @@
     { id:'gabinete', nome:'Gabinete pastoral', left:'31%', top:'54%', desc:'Marcar uma conversa com o pastor, pedir visita ou oração.' },
     { id:'templo', nome:'Templo', left:'67%', top:'37%', desc:'Horários dos cultos, programação da semana e transmissões ao vivo.' },
     { id:'transmissao', nome:'Sala de transmissão', left:'50%', top:'47%', desc:'Equipe de mídia: escala de voluntários, manual da sala e pedidos de projeção.' },
-    { id:'hall', nome:'Recepção', left:'58%', top:'74%', desc:'Achados e perdidos, informações para visitantes e acolhimento.' }
+    { id:'hall', nome:'Hall de entrada', left:'58%', top:'74%', foto:'/assets/mapa/hall.jpg', desc:'O grande hall logo na entrada: paredes de vidro do chão ao teto, porta de vidro no meio, piso com faixas cinza, o piano e as plantas. Daqui se chega às salas. Achados e perdidos, informações para visitantes e acolhimento.' }
   ];
   const SERVICOS = [
     ['Declaração de membro','Documento que mostra que você é membro desta igreja.','nome completo e documento com foto'],
@@ -76,7 +76,7 @@
     else if(sala === 'secretaria') painel = `<h2>Secretaria</h2><p class="hint" style="margin:4px 0 8px;">Atendimento: [DIAS E HORÁRIO] · Telefone: [TELEFONE]</p>
       <b>O que você pode resolver aqui</b>` + SERVICOS.map(s => `<div class="mpi-serv"><div><b>${s[0]}</b><span>${s[1]}</span><small>Leve: ${s[2]}</small></div>
       <button class="btn small primary" onclick="toast('Exemplo: o pedido ainda não é enviado.')">Pedir</button></div>`).join('');
-    else painel = `<h2>${atual.nome}</h2><p>${atual.desc}</p><p class="hint">Conteúdo desta sala ainda a definir.</p>`;
+    else painel = `<h2>${atual.nome}</h2>${atual.foto ? `<img src="${atual.foto}" alt="Foto do ${atual.nome}" style="width:100%;border-radius:12px;display:block;margin:8px 0 10px;">` : ''}<p>${atual.desc}</p><p class="hint">Conteúdo desta sala ainda a definir.</p>`;
     el.innerHTML = topo + `<div class="mpi-dentro"><div class="mpi-planta"><div class="mpi-planta-box">${PLANTA()}
       ${SALAS.map(s => `<button class="mpi-pin${sala === s.id ? ' on' : ''}" data-sala="${s.id}" style="left:${s.left};top:${s.top}">${s.nome}</button>`).join('')}
       </div></div><div class="mpi-painel card">${painel}</div></div>`;
@@ -95,6 +95,7 @@
         <polygon points="222.1,225 265.4,250 226.4,272.5 183.1,247.5" fill="${cor("gabinete")}"></polygon>
         <polygon points="265.4,250 386.6,320 347.6,342.5 226.4,272.5" fill="${cor("hall")}"></polygon>
         <polygon points="282.7,235 308.7,250 291.3,260 265.4,245" fill="${cor("transmissao")}"></polygon>
+        <g><line x1="228.1" y1="273.5" x2="269.7" y2="297.5" stroke="#6FA8C4" stroke-width="3"></line><line x1="300.9" y1="315.5" x2="345.9" y2="341.5" stroke="#6FA8C4" stroke-width="3"></line><line x1="271.4" y1="298.5" x2="299.1" y2="314.5" stroke="#FFFFFF" stroke-width="3" stroke-dasharray="3 2"></line></g><g><polygon points="268.0,256.5 273.2,259.5 242.0,277.5 236.8,274.5" fill="#C9C2B6"></polygon><polygon points="280.1,263.5 285.3,266.5 254.1,284.5 248.9,281.5" fill="#C9C2B6"></polygon><polygon points="292.2,270.5 297.4,273.5 266.2,291.5 261.0,288.5" fill="#C9C2B6"></polygon><polygon points="304.3,277.5 309.5,280.5 278.4,298.5 273.2,295.5" fill="#C9C2B6"></polygon><polygon points="316.5,284.5 321.6,287.5 290.5,305.5 285.3,302.5" fill="#C9C2B6"></polygon><polygon points="326.0,301.0 330.3,303.5 326.0,306.0 321.6,303.5" fill="#FFFFFF" stroke="#BDB4A2" stroke-width="0.8"></polygon><polygon points="360.6,321.0 364.9,323.5 360.6,326.0 356.3,323.5" fill="#FFFFFF" stroke="#BDB4A2" stroke-width="0.8"></polygon><polygon points="312.1,309.0 316.5,311.5 312.1,314.0 307.8,311.5" fill="#FFFFFF" stroke="#BDB4A2" stroke-width="0.8"></polygon><polygon points="346.8,329.0 351.1,331.5 346.8,334.0 342.4,331.5" fill="#FFFFFF" stroke="#BDB4A2" stroke-width="0.8"></polygon><circle cx="326.0" cy="293.0" r="3.6" fill="#2F6B45"></circle><circle cx="360.6" cy="313.0" r="3.6" fill="#2F6B45"></circle><circle cx="298.3" cy="309.0" r="3.6" fill="#2F6B45"></circle><circle cx="346.8" cy="337.0" r="3.6" fill="#2F6B45"></circle><circle cx="265.4" cy="260.0" r="3.6" fill="#2F6B45"></circle><path d="M257.6 281.0 c 7 -4 14 -1 13 4 c -1 4 -9 6 -15 3 z" fill="#1B1B1B"></path></g>
         <polygon points="438.6,160 390.9,167.5 425.6,187.5" fill="#B98C5E"></polygon>
         <g stroke="#A88560" stroke-width="3" stroke-linecap="round">
           <line x1="254.5" y1="191.3" x2="384.4" y2="266.3"></line>
