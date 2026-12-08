@@ -8,7 +8,7 @@
     { id:'secretaria', nome:'Secretaria', left:'17%', top:'52%' },
     { id:'gabinete', nome:'Salas pastorais', left:'22%', top:'35%', desc:'Ficam lá dentro, passando pela Secretaria. Marcar uma conversa com o pastor, pedir visita ou oração.' },
     { id:'templo', nome:'Templo', left:'67%', top:'37%', foto:'/assets/mapa/templo.jpg', legenda:'Imagem do projeto da reforma, vista do palco.', desc:'Palco na ponta do triângulo, quatro blocos de cadeiras e a mesa de som no meio. Banheiros nos dois cantos perto da entrada. Horários dos cultos, programação da semana e transmissões ao vivo.' },
-    { id:'transmissao', nome:'Sonoplastia', left:'57%', top:'60%', desc:'Sala do som, na parede do fundo do templo (a mesa de som fica no meio das cadeiras). Equipe de mídia: escala de voluntários, manual da sala e pedidos de projeção.' },
+    { id:'transmissao', nome:'Comunicação', left:'57%', top:'60%', desc:'Sala da equipe de comunicação e mídia, na parede do fundo do templo, com um vidro grande para ver a igreja. A mesa de som fica no meio das cadeiras. Escala de voluntários, manual da sala e pedidos de projeção.' },
     { id:'museu', nome:'Museu', left:'73%', top:'79%', desc:'Museu de Ciências Naturais, com dois andares (o 2º andar é "Origens e Design Inteligente"), na ponta do prédio da frente. Ao lado fica a exposição "Digitais do Criador", no hall.' },
     { id:'enfermaria', nome:'Enfermaria', left:'62%', top:'93%', desc:'Sala com cadeiras de rodas, uma mesa e uma janela grande, no corredor dos fundos.' },
     { id:'maes', nome:'Sala das Mães', left:'38%', top:'43%', desc:'Sala para mães com bebês acompanharem o culto, na parede do fundo do templo.' },
