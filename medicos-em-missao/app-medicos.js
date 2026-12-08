@@ -751,7 +751,7 @@ function montarPagina(){
     <div class="subabas" id="mmAbas" role="tablist">${ABAS_MM.map(([k, n], i) => `<button role="tab" data-t="${k}" class="${aba === k ? 'on' : ''}" aria-selected="${aba === k}" onclick="MM.irAba('${k}')"><span class="mm-n">${i + 1}</span><span class="rot">${n}</span>${k === 'lis' ? '<span id="mmBadgeWA"></span>' : ''}</button>`).join('')}</div>
     <div class="card mm-card">
       <div class="mm-topo">
-        <div style="flex:1;min-width:200px"><h2>Médicos em Missão</h2><p class="hint" style="margin:4px 0 0">Inscrições, listas por médico e confirmação pelo WhatsApp.</p></div>
+        <div style="flex:1;min-width:200px"><h2>Médicos em Missão</h2></div>
         <label class="mm-ev">Evento<select id="mmSelEvento" onchange="MM.trocarEvento(this.value)"></select></label>
         <button class="btn" onclick="MM.novoEvento()">+ Novo evento</button>
         <button class="btn" onclick="MM.carregarTudo()" title="Buscar de novo">↻ Atualizar</button>
