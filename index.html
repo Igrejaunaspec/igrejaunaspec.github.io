@@ -1972,6 +1972,9 @@ body.lateral.menu-c3:not(.celular) .conta-lateral{padding-top:6px}
       <div id="listaYoutube"></div>
     </div>
 
+    <!-- ---------- Mapa da igreja (em construção, só o Aquila vê) ---------- -->
+    <div id="paginaMapa" class="hidden"><div id="mapaIgrejaConteudo"></div></div>
+
     <!-- ---------- Pedidos de compra (Mercado Livre) ---------- -->
     <div id="paginaPedidosCompra" class="hidden">
       <div class="card">
@@ -5874,6 +5877,20 @@ function montarAbas(){
     abas.appendChild(b);
   }
 
+  // Mapa da igreja: desenho do campus -> igreja -> salas. Em construção: só o Aquila vê (nem os outros administradores)
+  if(perfil.admin && ['aquila.almeida@adventistas.org','aquilaedem306@gmail.com'].includes(String(perfil.email || '').toLowerCase())){
+    const b = document.createElement('button');
+    b.textContent = 'Mapa da igreja';
+    b.title = 'Mapa da igreja (em construção)';
+    b.onclick = () => {
+      if(window.abrirMapaIgreja) return window.abrirMapaIgreja();
+      const sc = document.createElement('script'); sc.src = '/assets/mapa-igreja.js?v=1'; sc.charset = 'utf-8';
+      sc.onload = () => window.abrirMapaIgreja(); document.head.appendChild(sc);
+    };
+    b.dataset.culto = 'mapa';
+    abas.appendChild(b);
+  }
+
   // Calendario homiletico (pregacoes de sexta e sabado)
   if(perfil.admin || perfil.acesso_homiletico){
     const b = document.createElement('button');
@@ -6038,7 +6055,7 @@ if(document.readyState !== 'loading') aplicarModoCelular();
 if('serviceWorker' in navigator){ navigator.serviceWorker.register('/sw.js').catch(() => {}); }
 
 const ICONES_ABA = { calendario:'📅', agendamentos:'📝', agenda:'🖼️', youtube:'▶️', homiletico:'🎤', pastoral:'🗓️', minhaagenda:'👤', pessoas:'👥',
-  visualizadores:'👁️', visitantes:'🧳', votacao:'🗳️', compartilhar:'🔗', sexta:'📖', sabado:'📖', pontos:'⏱️' };
+  visualizadores:'👁️', visitantes:'🧳', votacao:'🗳️', compartilhar:'🔗', sexta:'📖', sabado:'📖', pontos:'⏱️', mapa:'🗺️' };
 function botoesAbas(){ return Array.from(document.querySelectorAll('#abasTopo button')); }
 function abaPorChave(k){ return botoesAbas().find(b => b.dataset.culto === k); }
 function ehAbaRoteiro(b){ return /^Culto de /.test(b.textContent); }
@@ -6648,6 +6665,7 @@ function mostrarPaginaSemEfeito(qual){
   document.getElementById('paginaEscala').classList.toggle('hidden',       qual !== 'escala');
   document.getElementById('paginaPontos').classList.toggle('hidden',       qual !== 'pontos');
   document.getElementById('paginaMedicos').classList.toggle('hidden',      qual !== 'medicos');
+  document.getElementById('paginaMapa').classList.toggle('hidden',         qual !== 'mapa');
   if(qual !== 'pontos' && window.pontosSair) window.pontosSair();
   if(qual !== 'medicos' && window.medicosSair) window.medicosSair();
 }
