@@ -7,8 +7,9 @@
     const SALAS = [
     { id:'secretaria', nome:'Secretaria', left:'17.5%', top:'42%' },
     { id:'gabinete', nome:'Gabinete pastoral', left:'31%', top:'54%', desc:'Marcar uma conversa com o pastor, pedir visita ou oração.' },
-    { id:'templo', nome:'Templo', left:'67%', top:'37%', foto:'/assets/mapa/templo.jpg', legenda:'Imagem do projeto da reforma, vista do palco.', desc:'Horários dos cultos, programação da semana e transmissões ao vivo.' },
-    { id:'transmissao', nome:'Sala de transmissão', left:'50%', top:'47%', desc:'Equipe de mídia: escala de voluntários, manual da sala e pedidos de projeção.' },
+    { id:'templo', nome:'Templo', left:'67%', top:'37%', foto:'/assets/mapa/templo.jpg', legenda:'Imagem do projeto da reforma, vista do palco.', desc:'Palco na ponta do triângulo, quatro blocos de cadeiras e a mesa de som no meio. Banheiros nos dois cantos perto da entrada. Horários dos cultos, programação da semana e transmissões ao vivo.' },
+    { id:'transmissao', nome:'Sonoplastia', left:'57%', top:'60%', desc:'Sala do som, na parede do fundo do templo (a mesa de som fica no meio das cadeiras). Equipe de mídia: escala de voluntários, manual da sala e pedidos de projeção.' },
+    { id:'maes', nome:'Sala das Mães', left:'38%', top:'43%', desc:'Sala para mães com bebês acompanharem o culto, na parede do fundo do templo.' },
     { id:'hall', nome:'Hall de entrada', left:'58%', top:'74%', foto:'/assets/mapa/hall.jpg', desc:'O grande hall logo na entrada: paredes de vidro do chão ao teto, porta de vidro no meio, piso com faixas cinza, o piano e as plantas. Daqui se chega às salas. Achados e perdidos, informações para visitantes e acolhimento.' }
   ];
   const SERVICOS = [
@@ -19,7 +20,7 @@
     ['Casamento no templo','Ver datas livres e as regras para usar o templo.','datas que vocês preferem'],
     ['Reservar uma sala','Usar uma sala para reunião, ensaio ou estudo.','dia, horário e quantas pessoas']
   ];
-  const BASE = { templo:'#F3E9D6', secretaria:'#E4EFE3', gabinete:'#E6ECF3', hall:'#F4EEE4', transmissao:'#EDE5F0' };
+  const BASE = { templo:'#F3E9D6', secretaria:'#E4EFE3', gabinete:'#E6ECF3', hall:'#F4EEE4', transmissao:'#EDE5F0', maes:'#F6E3EA' };
   let tela = 'campus', sala = null;
 
   function estilo(){
@@ -90,26 +91,26 @@
         <polygon points="122.5,212.5 347.6,342.5 347.6,352.5 122.5,222.5" fill="#CFC7B6"></polygon>
         <polygon points="347.6,342.5 386.6,320 386.6,330 347.6,352.5" fill="#BDB4A2"></polygon>
         <polygon points="377.9,315 455.9,150 455.9,160 377.9,325" fill="#BDB4A2"></polygon>
-        <polygon points="170.1,195 377.9,315 455.9,150" fill="${cor("templo")}"></polygon>
+        <polygon points="170.1,195 377.9,315 455.9,150" fill="${cor("templo")}"></polygon><polygon points="415.9,156.3 445.0,173.1 455.9,150.0" fill="#D9D3C7"></polygon><polygon points="348.9,168.0 424.7,211.8 445.0,173.1 415.9,156.3" fill="#FFFFFF" stroke="#D9D4CA" stroke-width="1"></polygon><polygon points="209.9,197.0 243.6,216.4 352.1,182.5 335.6,173.0" fill="#24304A"></polygon><polygon points="251.1,220.7 288.5,242.3 374.0,195.1 355.7,184.6" fill="#24304A"></polygon><polygon points="295.9,246.7 333.4,268.3 396.0,207.8 377.7,197.3" fill="#24304A"></polygon><polygon points="340.8,272.6 374.5,292.0 416.1,219.4 399.6,209.9" fill="#24304A"></polygon><polygon points="300.0,228.0 312.1,235.0 305.2,239.0 293.1,232.0" fill="#8C8372"></polygon><polygon points="171.8,196.0 192.6,208.0 199.5,192.0" fill="#CFCAC0"></polygon><polygon points="376.2,314.0 355.4,302.0 383.1,298.0" fill="#CFCAC0"></polygon><polygon points="239.4,220.0 265.4,235.0 252.4,242.5 226.4,227.5" fill="${cor("maes")}" stroke="#8C8372" stroke-width="1.5"></polygon><polygon points="308.7,260.0 334.6,275.0 321.6,282.5 295.7,267.5" fill="${cor("transmissao")}" stroke="#8C8372" stroke-width="1.5"></polygon>
         <polygon points="161.4,190 222.1,225 183.1,247.5 122.5,212.5" fill="${cor("secretaria")}"></polygon>
         <polygon points="222.1,225 265.4,250 226.4,272.5 183.1,247.5" fill="${cor("gabinete")}"></polygon>
         <polygon points="265.4,250 386.6,320 347.6,342.5 226.4,272.5" fill="${cor("hall")}"></polygon>
-        <polygon points="282.7,235 308.7,250 291.3,260 265.4,245" fill="${cor("transmissao")}"></polygon>
+        
         <g><line x1="228.1" y1="273.5" x2="269.7" y2="297.5" stroke="#6FA8C4" stroke-width="3"></line><line x1="300.9" y1="315.5" x2="345.9" y2="341.5" stroke="#6FA8C4" stroke-width="3"></line><line x1="271.4" y1="298.5" x2="299.1" y2="314.5" stroke="#FFFFFF" stroke-width="3" stroke-dasharray="3 2"></line></g><g><polygon points="268.0,256.5 273.2,259.5 242.0,277.5 236.8,274.5" fill="#C9C2B6"></polygon><polygon points="280.1,263.5 285.3,266.5 254.1,284.5 248.9,281.5" fill="#C9C2B6"></polygon><polygon points="292.2,270.5 297.4,273.5 266.2,291.5 261.0,288.5" fill="#C9C2B6"></polygon><polygon points="304.3,277.5 309.5,280.5 278.4,298.5 273.2,295.5" fill="#C9C2B6"></polygon><polygon points="316.5,284.5 321.6,287.5 290.5,305.5 285.3,302.5" fill="#C9C2B6"></polygon><polygon points="326.0,301.0 330.3,303.5 326.0,306.0 321.6,303.5" fill="#FFFFFF" stroke="#BDB4A2" stroke-width="0.8"></polygon><polygon points="360.6,321.0 364.9,323.5 360.6,326.0 356.3,323.5" fill="#FFFFFF" stroke="#BDB4A2" stroke-width="0.8"></polygon><polygon points="312.1,309.0 316.5,311.5 312.1,314.0 307.8,311.5" fill="#FFFFFF" stroke="#BDB4A2" stroke-width="0.8"></polygon><polygon points="346.8,329.0 351.1,331.5 346.8,334.0 342.4,331.5" fill="#FFFFFF" stroke="#BDB4A2" stroke-width="0.8"></polygon><circle cx="326.0" cy="293.0" r="3.6" fill="#2F6B45"></circle><circle cx="360.6" cy="313.0" r="3.6" fill="#2F6B45"></circle><circle cx="298.3" cy="309.0" r="3.6" fill="#2F6B45"></circle><circle cx="346.8" cy="337.0" r="3.6" fill="#2F6B45"></circle><circle cx="265.4" cy="260.0" r="3.6" fill="#2F6B45"></circle><path d="M257.6 281.0 c 7 -4 14 -1 13 4 c -1 4 -9 6 -15 3 z" fill="#1B1B1B"></path></g>
-        <polygon points="381.6,161.7 435.6,192.9 455.9,150.0" fill="#FFFFFF" stroke="#D9D4CA" stroke-width="1"></polygon><polygon points="211.7,193.8 244.6,212.8 364.7,177.1 350.4,168.9" fill="#24304A"></polygon><polygon points="253.8,218.1 292.2,240.3 385.2,189.0 368.6,179.4" fill="#24304A"></polygon><polygon points="299.5,244.5 337.9,266.7 404.9,200.4 388.4,190.8" fill="#24304A"></polygon><polygon points="347.1,272.0 380.0,291.0 423.1,210.9 408.9,202.7" fill="#24304A"></polygon>
+        
         
         <g stroke="#8C8372" stroke-width="2.5" fill="none">
           <polygon points="170.1,195 377.9,315 455.9,150"></polygon>
           <line x1="161.4" y1="190" x2="170.1" y2="195"></line>
           <line x1="222.1" y1="225" x2="183.1" y2="247.5"></line>
           <line x1="265.4" y1="250" x2="226.4" y2="272.5"></line>
-          <polygon points="282.7,235 308.7,250 291.3,260 265.4,245"></polygon>
+          
         </g>
         <g fill="#6B6252">
           <rect x="160" y="208" width="12" height="7" rx="1"></rect>
           <rect x="182" y="220" width="12" height="7" rx="1"></rect>
           <rect x="215" y="243" width="14" height="8" rx="1"></rect>
-          <rect x="280" y="244" width="10" height="6" rx="1"></rect>
+          
         </g>
       </svg>`; }
 
