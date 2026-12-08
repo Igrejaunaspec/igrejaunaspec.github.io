@@ -239,9 +239,8 @@ const SUPABASE_KEY = 'sb_publishable_6rOzgGXVgobnNb-sy4rx9A_SGjR3v0r';
 const CHAVE_SESSAO = 'roteiroEditor.sessao'; // a mesma do app: quem já entrou no app não precisa entrar de novo
 const LINK_FORMULARIO = location.origin + location.pathname.replace(/admin\.html$/, '');
 const MSG_ANTIGA = 'Olá, {nome}! Sua consulta de {especialidade} com {medico} no Médicos em Missão está agendada para {dia}, {data}, no {local}. Você confirma presença? Responda SIM ou NÃO.';
-const MSG_PADRAO = 'Olá, {nome}! Sua consulta de {especialidade} com {medico} no Médicos em Missão está agendada para {dia}, {data}, às {horario}, no {local}. Por favor, chegue 1 hora antes, às {chegada}. Você confirma presença? Responda SIM ou NÃO.';
+const MSG_PADRAO = 'Olá, {nome}! Sua consulta de {especialidade} com {medico} no Médicos em Missão será {dia}, {data}, no {local}. Por favor, chegue às {horario}. Você confirma presença? Responda SIM ou NÃO.';
 const hhmm = t => t ? String(t).slice(0, 5) : '';
-const menosUmaHora = t => { if(!t) return ''; const [h, m] = String(t).split(':').map(Number); const x = (h * 60 + m - 60 + 1440) % 1440; return String(Math.floor(x / 60)).padStart(2, '0') + ':' + String(x % 60).padStart(2, '0'); };
 const MSG_LEMBRETE = 'Olá, {nome}! Lembrete: amanhã, {dia}, {data}, é a sua consulta de {especialidade} no Médicos em Missão, no {local}{hora}. Se não puder ir, responda NÃO para passarmos a vaga para outra pessoa.';
 const STATUS = [['pendente','Pendente'],['confirmado','Confirmado'],['nao_respondeu','Não respondeu'],['cancelado','Cancelado']];
 const PRAZO_GUARDA_MESES = 6; // LGPD: dados das inscrições são apagados depois desse prazo (o mesmo informado no formulário)
@@ -421,14 +420,15 @@ function distribuicao(){
 function mensagem(x, m){
   let modelo = (evento.msg_whatsapp || '').trim() || MSG_PADRAO;
   if(modelo === MSG_ANTIGA) modelo = MSG_PADRAO;                       // o texto antigo (sem horário) vira o novo
-  if(x.horario && !/\{horario\}/.test(modelo)){                       // modelo próprio sem {horario}: acrescenta o horário
-    const frase = ' Horário da consulta: {horario}. Por favor, chegue 1 hora antes, às {chegada}.';
+  if(x.horario && !/\{(horario|chegada)\}/.test(modelo)){             // modelo próprio sem {horario}: acrescenta o horário de chegada
+    const frase = ' Por favor, chegue às {horario}.';
     modelo = /Você confirma/.test(modelo) ? modelo.replace(/\s*Você confirma/, frase + ' Você confirma') : modelo + frase;
   }
   if(!x.horario){                                                      // sem horário ainda: tira as partes do horário
-    modelo = modelo.replace(/,? às \{horario\}/g, '').replace(/\s*[^.!?]*\{chegada\}[^.!?]*[.!?]/g, '').replace(/\{horario\}/g, '');
+    modelo = modelo.replace(/\s*[^.!?]*chegu[^.!?]*\{(horario|chegada)\}[^.!?]*[.!?]/gi, '')      // frase "chegue às ..." sai inteira
+      .replace(/,? às \{(horario|chegada)\}/g, '').replace(/\s*[^.!?]*\{(horario|chegada)\}[^.!?]*[.!?]/g, '');
   }
-  modelo = modelo.replace(/\{horario\}/g, hhmm(x.horario)).replace(/\{chegada\}/g, menosUmaHora(x.horario));
+  modelo = modelo.replace(/\{(horario|chegada)\}/g, hhmm(x.horario));   // o horário digitado já é o de chegada
   return modelo.replace(/\{nome\}/g, (x.nome || '').split(' ')[0]).replace(/\{especialidade\}/g, m.especialidade)
     .replace(/\{medico\}/g, m.nome || 'o médico').replace(/\{data\}/g, dataBR(evento.data)).replace(/\{dia\}/g, diaSemana(evento.data))
     .replace(/\{local\}/g, evento.local || '');
@@ -500,7 +500,7 @@ async function enviarConfirmacao(id, medicoId){
   const x = inscricoes.find(y => y.id === id), m = medicos.find(y => y.id === medicoId);
   if(!x || !m) return;
   if(digits(x.whatsapp).length < 10){ toast('Esse paciente está sem WhatsApp com DDD.'); return; }
-  if(('horario' in x) && !x.horario && !confirm(`${x.nome} ainda está sem horário da consulta. Mandar a confirmação mesmo assim (sem o horário)?`)) return;
+  if(('horario' in x) && !x.horario && !confirm(`${x.nome} ainda está sem horário de chegada. Mandar a confirmação mesmo assim (sem o horário)?`)) return;
   if(!filaOk){ window.open(linkWA(x, m), '_blank', 'noopener'); return; }   // banco ainda sem a fila: abre o WhatsApp como antes
   const f = fila.find(y => y.rotulo === 'conf:' + id);
   if(f && !f.enviado_em && !f.erro){ toast('Já está na fila do notebook.'); return; }
@@ -559,7 +559,7 @@ function painelLembreteHTML(){
       <label class="tog" style="white-space:nowrap">a partir de <select ${falta ? 'disabled' : ''} onchange="salvarEvento('lembrete_hora',+this.value)">${horas.map(h => `<option value="${h}" ${(evento.lembrete_hora || 10) === h ? 'selected' : ''}>${h}h</option>`).join('')}</select></label>
     </div>
     <label class="campo">Texto do lembrete<textarea rows="3" ${falta ? 'disabled' : ''} onchange="salvarEvento('msg_lembrete',this.value)">${esc(evento.msg_lembrete || MSG_LEMBRETE)}</textarea></label>
-    <p class="ex">{hora} vira ", às 09:30. Chegue 1 hora antes, às 08:30" quando o paciente tem horário (e some quando não tem). O notebook manda um por um, com intervalo de 1 a 2 minutos, até as 20h do dia anterior ao evento (${dataBR(evento.data)}). Quem responder NÃO fica como Cancelado e aparece na aba 3 para a equipe.</p>
+    <p class="ex">{hora} vira ". Chegue às 08:30" quando o paciente tem horário de chegada (e some quando não tem). O notebook manda um por um, com intervalo de 1 a 2 minutos, até as 20h do dia anterior ao evento (${dataBR(evento.data)}). Quem responder NÃO fica como Cancelado e aparece na aba 3 para a equipe.</p>
   </div>`;
 }
 function infoWhats(x){
@@ -769,8 +769,8 @@ async function verFoto(caminho){
 // ---- 3. Listas e confirmação
 function campoHorario(x){
   const tem = 'horario' in x;
-  return `<input type="time" value="${hhmm(x.horario)}" aria-label="Horário da consulta" style="width:116px" ${tem ? '' : 'disabled title="Falta rodar a atualização do banco"'}
-    onchange="salvarIns('${x.id}','horario',this.value||null)">${x.horario ? `<div class="wz">chegar ${menosUmaHora(x.horario)}</div>` : ''}`;
+  return `<input type="time" value="${hhmm(x.horario)}" aria-label="Horário de chegada" title="Horário em que o paciente deve chegar" style="width:116px" ${tem ? '' : 'disabled title="Falta rodar a atualização do banco"'}
+    onchange="salvarIns('${x.id}','horario',this.value||null)">`;
 }
 function selStatus(x){
   return `<select aria-label="Confirmação" onchange="mudarStatus('${x.id}',this.value)">${STATUS.map(([v, n]) => `<option value="${v}" ${x.status === v ? 'selected' : ''}>${n}</option>`).join('')}</select>`;
@@ -806,7 +806,7 @@ function abaLis(){
     const aberto = medicosAbertos.has(m.id);
     return `<div class="panel doc"><header class="doc-cab" role="button" tabindex="0" aria-expanded="${aberto}" title="Clique para abrir ou fechar" onclick="alternarMedico(this,'${m.id}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}"><b><span class="seta">${aberto ? '▾' : '▸'}</span> ${esc(m.especialidade)}${m.nome ? ' · ' + esc(m.nome) : ''}</b><span>${ocupadas} de ${m.pacientes} vagas · ${conf} confirmados</span></header>
       <div class="doc-corpo${aberto ? '' : ' fechado'}"><div class="doc-dentro">
-      <div class="tw" style="padding:0 12px"><table><thead><tr><th>Nome</th><th>Nascimento</th><th>CPF</th><th>Telefone</th><th>Horário</th><th>Confirmação</th><th>Obs.</th><th></th></tr></thead>
+      <div class="tw" style="padding:0 12px"><table><thead><tr><th>Nome</th><th>Nascimento</th><th>CPF</th><th>Telefone</th><th>Chegada</th><th>Confirmação</th><th>Obs.</th><th></th></tr></thead>
       <tbody>${sel.map(linhaForm).join('')}
         ${sel.length < v.form ? `<tr><td colspan="8" class="ex">${v.form - sel.length} vaga(s) do formulário ainda sem inscrito.</td></tr>` : ''}
         <tr class="add-pac"><td colspan="8"><label class="tog">+ Adicionar paciente
@@ -936,7 +936,7 @@ function abaMsg(){
   <div class="panel">
     <h2>Mensagem de confirmação (WhatsApp)</h2>
     <label class="campo">Modelo<textarea rows="4" onchange="salvarEvento('msg_whatsapp',this.value)">${esc(!evento.msg_whatsapp || evento.msg_whatsapp === MSG_ANTIGA ? MSG_PADRAO : evento.msg_whatsapp)}</textarea></label>
-    <p class="ex">Use {nome}, {especialidade}, {medico}, {dia}, {data}, {local}, {horario} (horário da consulta) e {chegada} (1 hora antes): eles são trocados pelos dados de cada paciente. O horário de cada paciente é colocado na aba 3.</p>
+    <p class="ex">Use {nome}, {especialidade}, {medico}, {dia}, {data}, {local} e {horario} (horário de chegada): eles são trocados pelos dados de cada paciente. O horário de chegada de cada paciente é colocado na aba 3.</p>
   </div>
   ${painelLembreteHTML()}
 `;
