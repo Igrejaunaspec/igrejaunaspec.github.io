@@ -220,7 +220,7 @@ const ORIGEM_ROTULO = { formulario:'FORMULÁRIO', retorno:'RETORNO', prefeitura:
 let sessao = null, perfil = null;
 let eventos = [], evento = null, medicos = [], inscricoes = [];
 let aba = 'mes';
-let robo = null, respostas = [];   // WhatsApp do notebook (lembretes e respostas SIM/NÃO)
+let robo = null, respostas = [], fila = [];   // WhatsApp do notebook (lembretes e respostas SIM/NÃO)
 const T = document.getElementById('tab');
 
 /* ---------------- utilidades ---------------- */
@@ -333,13 +333,14 @@ async function carregarTudo(){
 async function carregarWhats(){
   try{ robo = ((await api('mm_whats_robo?select=visto_em,conectado,numero,situacao')) || [])[0] || null; }catch(e){ robo = null; }
   try{ respostas = evento ? (await api(`mm_whats_respostas?select=*&evento_id=eq.${evento.id}&order=recebido_em.desc&limit=300`) || []) : []; }catch(e){ respostas = []; }
+  try{ fila = evento ? (await api(`mm_whats_fila?select=*&evento_id=eq.${evento.id}&order=criado_em.desc&limit=50`) || []) : []; }catch(e){ fila = []; }
 }
 function trocarEvento(id){ evento = eventos.find(e => e.id === id) || null; carregarTudo(); }
 
 async function novoEvento(){
   const ult = eventos[0];
   const novo = await api('mm_eventos', { method:'POST', body:{ data: new Date().toISOString().slice(0, 10), local: ult ? ult.local : '',
-    msg_whatsapp: ult ? ult.msg_whatsapp : MSG_PADRAO } });
+    msg_whatsapp: ult ? ult.msg_whatsapp : MSG_PADRAO, whats_prefeitura: ult && ult.whats_prefeitura || '', whats_nasp: ult && ult.whats_nasp || '' } });
   evento = novo[0];
   // copia os médicos do último evento (com os mesmos números), para não digitar tudo de novo
   if(ult){
@@ -444,9 +445,11 @@ function abaMes(){
     <p class="ex">Os retornos entram dentro das vagas do formulário e são chamados primeiro. Só as especialidades desta tabela aparecem no formulário.</p>
   </div>
   <div class="panel">
-    <h2>Mensagens prontas</h2>
-    <div class="row"><b>Prefeitura</b><button class="sbtn" onclick="copiar(document.getElementById('mpref').textContent,this)">Copiar</button></div><pre class="msg" id="mpref">${esc(msg('pref','a Prefeitura'))}</pre>
-    <div class="row"><b>UNASP</b><button class="sbtn" onclick="copiar(document.getElementById('mnasp').textContent,this)">Copiar</button></div><pre class="msg" id="mnasp">${esc(msg('nasp','a UNASP'))}</pre>
+    <div class="row" style="justify-content:space-between"><h2>Mensagens prontas</h2>
+      <button class="sbtn pri" onclick="enviarParceiros(['pref','nasp'])">Enviar para os dois</button></div>
+    ${linhaParceiro('pref', 'Prefeitura', 'whats_prefeitura')}<pre class="msg" id="mpref">${esc(msg('pref','a Prefeitura'))}</pre>
+    ${linhaParceiro('nasp', 'UNASP', 'whats_nasp')}<pre class="msg" id="mnasp">${esc(msg('nasp','a UNASP'))}</pre>
+    <p class="ex">"Enviar" manda a mensagem pelo WhatsApp do notebook${robo && robo.numero ? ', número ' + esc(fmtTel(String(robo.numero).replace(/^55/, ''))) : ''}. Se o notebook estiver desligado, ela sai assim que ele conectar.</p>
   </div>
   <div class="panel">
     <h2>Mensagem de confirmação (WhatsApp)</h2>
@@ -459,6 +462,34 @@ function abaMes(){
     <button class="sbtn perigo" onclick="apagarEvento()">Apagar evento</button></div></div>`;
 }
 /* ---------------- WhatsApp do notebook ---------------- */
+const PARCEIRO = { pref: { rotulo:'Prefeitura', campo:'whats_prefeitura', el:'mpref' }, nasp: { rotulo:'UNASP', campo:'whats_nasp', el:'mnasp' } };
+function situacaoEnvio(rotulo){
+  const f = fila.find(x => x.rotulo === rotulo);
+  if(!f) return '';
+  if(f.enviado_em) return `<span class="chip c-ok">Enviada ${hora(f.enviado_em)}</span>`;
+  if(f.erro) return `<span class="chip c-x" title="${esc(f.erro)}">Não foi: ${esc(f.erro)}</span>`;
+  return `<span class="chip c-gold">Na fila do notebook desde ${hora(f.criado_em)}</span>`;
+}
+function linhaParceiro(q, rotulo, campo){
+  const falta = !(campo in evento);
+  return `<div class="row"><b>${rotulo}</b>
+    <input value="${esc(fmtTel(evento[campo] || ''))}" placeholder="WhatsApp (com DDD)" inputmode="numeric" style="max-width:190px" ${falta ? 'disabled title="Falta rodar a atualização do banco"' : ''}
+      onchange="salvarEvento('${campo}',this.value.replace(/\\D/g,''))">
+    <button class="sbtn" onclick="copiar(document.getElementById('${PARCEIRO[q].el}').textContent,this)">Copiar</button>
+    <button class="sbtn pri" ${falta ? 'disabled' : ''} onclick="enviarParceiros(['${q}'])">Enviar</button> ${situacaoEnvio(rotulo)}</div>`;
+}
+async function enviarParceiros(qs){
+  const sem = qs.filter(q => digits(evento[PARCEIRO[q].campo]).length < 10);
+  if(sem.length){ toast('Coloque o WhatsApp da ' + sem.map(q => PARCEIRO[q].rotulo).join(' e da ') + ' antes de enviar.'); return; }
+  const nomes = qs.map(q => PARCEIRO[q].rotulo).join(' e ');
+  if(!confirm(`Enviar a mensagem de vagas para ${nomes} pelo WhatsApp do notebook?`)) return;
+  try{
+    await api('mm_whats_fila', { method:'POST', prefer:'return=minimal', body: qs.map(q => ({ evento_id: evento.id, rotulo: PARCEIRO[q].rotulo,
+      telefone: digits(evento[PARCEIRO[q].campo]), texto: document.getElementById(PARCEIRO[q].el).textContent, criado_por: perfil.email })) });
+    await carregarWhats(); mostrarAba();
+    toast(robo && robo.conectado ? 'Enviando… sai em até 1 minuto.' : 'Na fila: sai quando o notebook conectar.');
+  }catch(e){ toast('Não consegui: ' + e.message); }
+}
 function statusRoboHTML(){
   if(!robo) return `<span class="chip c-wait">Notebook ainda não configurado</span>`;
   const min = robo.visto_em ? (Date.now() - new Date(robo.visto_em).getTime()) / 60000 : 1e9;
