@@ -546,7 +546,9 @@ function infoWhats(x){
 function painelWhatsHTML(){
   const pend = respostas.filter(r => r.aviso && !r.visto);
   const nome = r => { const x = inscricoes.find(y => y.id === r.inscricao_id); return x ? x.nome : 'Paciente'; };
-  const ult = respostas.slice(0, 1)[0];
+  const doPaciente = respostas.filter(r => !r.de || r.de === 'paciente');
+  const ult = doPaciente[0];
+  const doClaude = respostas.filter(r => r.de === 'claude').slice(0, 8);
   return `<div class="panel">
     <div class="row" style="justify-content:space-between"><h2>Respostas do WhatsApp</h2><div>${statusRoboHTML()}</div></div>
     <p class="ex">O botão <b>WhatsApp</b> de cada paciente manda a confirmação sozinho pelo WhatsApp do notebook${robo && robo.numero ? ', número ' + esc(fmtTel(String(robo.numero).replace(/^55/, ''))) + ',' : ''} uma de cada vez, com intervalo. Quando o paciente responde SIM, fica Confirmado sozinho; quem responde NÃO fica Cancelado e aparece aqui. "abrir" abre a conversa no WhatsApp deste aparelho, como antes.</p>
@@ -554,7 +556,12 @@ function painelWhatsHTML(){
       <div class="wlista">${pend.map(r => `<div class="witem"><div><b>${esc(nome(r))}</b> <span class="ex">· ${esc(fmtTel(String(r.telefone).replace(/^55/, '')))} · ${hora(r.recebido_em)}</span>
         <q>${esc(r.texto)}</q><span class="chip ${r.entendido === 'nao' ? 'c-x' : 'c-gold'}" style="margin-top:6px">${esc(r.acao)}</span></div>
         <button class="sbtn" onclick="vistoResposta('${r.id}')">Visto</button></div>`).join('')}</div>`
-      : `<p class="ex">${respostas.length ? `Nada pendente. ${respostas.length} resposta(s) recebida(s) neste evento; a última às ${hora(ult.recebido_em)}.` : 'Nenhuma resposta recebida ainda neste evento.'}</p>`}
+      : `<p class="ex">${doPaciente.length ? `Nada pendente. ${doPaciente.length} resposta(s) recebida(s) neste evento; a última às ${hora(ult.recebido_em)}.` : 'Nenhuma resposta recebida ainda neste evento.'}</p>`}
+    ${doClaude.length ? `<div><b>Resolvidas pelo Claude</b> <span class="ex">(de hora em hora, das 8h às 20h; confira e corrija se precisar)</span>
+      <div class="wlista" style="margin-top:8px">${doClaude.map(r => `<div class="witem"><div><b>${esc(nome(r))}</b> <span class="ex">· ${hora(r.recebido_em)}</span>
+        <span class="chip ${r.entendido === 'cancelado' ? 'c-x' : r.entendido === 'confirmado' ? 'c-ok' : 'c-wait'}" style="margin-left:6px">${r.entendido === 'confirmado' ? 'Confirmou' : r.entendido === 'cancelado' ? 'Cancelou' : 'Só respondeu'}</span>
+        <div class="ex" style="margin-top:4px">${esc(String(r.acao || '').replace(/^Claude: ?/, ''))}</div>
+        ${r.texto && r.texto !== '(sem resposta)' ? `<q>${esc(r.texto)}</q>` : ''}</div></div>`).join('')}</div></div>` : ''}
   </div>`;
 }
 async function vistoResposta(id){
