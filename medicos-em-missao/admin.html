@@ -107,6 +107,11 @@ pre.msg{white-space:pre-wrap;background:var(--soft);border-radius:10px;padding:1
 .aviso{padding:12px 14px;border-radius:10px;font-size:15px}
 .aviso.erro{background:var(--warn-bg);color:var(--warn)}
 .aviso.ok{background:var(--soft)}
+.wz{font-size:12px;color:var(--muted);margin-top:4px;max-width:260px;overflow-wrap:anywhere}
+.badge{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 6px;border-radius:99px;background:#C0392B;color:#fff;font-size:12px;font-weight:800;margin-left:6px}
+.wlista{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+.witem{display:flex;gap:10px;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card)}
+.witem q{display:block;margin-top:4px;font-style:italic;overflow-wrap:anywhere}
 .linha-fora td{color:var(--muted);text-decoration:line-through}
 .linha-reserva td{background:var(--gold-bg)}
 .login{max-width:380px;margin:60px auto;display:grid;gap:14px}
@@ -190,7 +195,7 @@ th{color:#7A8697}
   <div class="tabs" role="tablist">
     <button role="tab" data-t="mes" aria-selected="true"><span class="n">1</span>Evento do mês</button>
     <button role="tab" data-t="ins" aria-selected="false"><span class="n">2</span>Inscrições</button>
-    <button role="tab" data-t="lis" aria-selected="false"><span class="n">3</span>Listas e confirmação</button>
+    <button role="tab" data-t="lis" aria-selected="false"><span class="n">3</span>Listas e confirmação<span id="badgeWA"></span></button>
     <button role="tab" data-t="ms" aria-selected="false"><span class="n">4</span>Medical Shift</button>
   </div>
   <div id="tab"><div class="panel"><div class="vazio">Carregando…</div></div></div>
@@ -207,6 +212,7 @@ const SUPABASE_KEY = 'sb_publishable_6rOzgGXVgobnNb-sy4rx9A_SGjR3v0r';
 const CHAVE_SESSAO = 'roteiroEditor.sessao'; // a mesma do app: quem já entrou no app não precisa entrar de novo
 const LINK_FORMULARIO = location.origin + location.pathname.replace(/admin\.html$/, '');
 const MSG_PADRAO = 'Olá, {nome}! Sua consulta de {especialidade} com {medico} no Médicos em Missão está agendada para {dia}, {data}, no {local}. Você confirma presença? Responda SIM ou NÃO.';
+const MSG_LEMBRETE = 'Olá, {nome}! Lembrete: amanhã, {dia}, {data}, é a sua consulta de {especialidade} no Médicos em Missão, no {local}. Se não puder ir, responda NÃO para passarmos a vaga para outra pessoa.';
 const STATUS = [['pendente','Pendente'],['confirmado','Confirmado'],['nao_respondeu','Não respondeu'],['cancelado','Cancelado']];
 const PRAZO_GUARDA_MESES = 6; // LGPD: dados das inscrições são apagados depois desse prazo (o mesmo informado no formulário)
 const ORIGEM_ROTULO = { formulario:'FORMULÁRIO', retorno:'RETORNO', prefeitura:'PREFEITURA', nasp:'UNASP' };
@@ -214,6 +220,7 @@ const ORIGEM_ROTULO = { formulario:'FORMULÁRIO', retorno:'RETORNO', prefeitura:
 let sessao = null, perfil = null;
 let eventos = [], evento = null, medicos = [], inscricoes = [];
 let aba = 'mes';
+let robo = null, respostas = [];   // WhatsApp do notebook (lembretes e respostas SIM/NÃO)
 const T = document.getElementById('tab');
 
 /* ---------------- utilidades ---------------- */
@@ -319,9 +326,13 @@ async function carregarTudo(){
         api(`mm_inscricoes?select=*&evento_id=eq.${evento.id}&order=enviado_em.asc`),
       ]);
     }else{ medicos = []; inscricoes = []; }
-    await contarVencidas();
+    await Promise.all([contarVencidas(), carregarWhats()]);
     mostrarAba();
   }catch(e){ T.innerHTML = `<div class="panel"><div class="aviso erro">${esc(e.message)}</div></div>`; }
+}
+async function carregarWhats(){
+  try{ robo = ((await api('mm_whats_robo?select=visto_em,conectado,numero,situacao')) || [])[0] || null; }catch(e){ robo = null; }
+  try{ respostas = evento ? (await api(`mm_whats_respostas?select=*&evento_id=eq.${evento.id}&order=recebido_em.desc&limit=300`) || []) : []; }catch(e){ respostas = []; }
 }
 function trocarEvento(id){ evento = eventos.find(e => e.id === id) || null; carregarTudo(); }
 
@@ -387,6 +398,8 @@ const linkWA = (x, m) => { let n = digits(x.whatsapp); if(n.length === 10 || n.l
 /* ---------------- abas ---------------- */
 function mostrarAba(){
   document.querySelectorAll('[role=tab]').forEach(b => b.setAttribute('aria-selected', b.dataset.t === aba));
+  const pend = respostas.filter(r => r.aviso && !r.visto).length;
+  document.getElementById('badgeWA').innerHTML = pend ? `<span class="badge" title="Respostas do WhatsApp para a equipe ver">${pend}</span>` : '';
   if(!evento){ T.innerHTML = `<div class="panel"><div class="vazio">Nenhum evento ainda. Clique em <b>+ Novo evento</b> para começar.</div></div>`; return; }
   ({ mes: abaMes, ins: abaIns, lis: abaLis, ms: abaMs })[aba]();
 }
@@ -440,10 +453,66 @@ function abaMes(){
     <label class="campo">Modelo<textarea rows="4" onchange="salvarEvento('msg_whatsapp',this.value)">${esc(evento.msg_whatsapp || MSG_PADRAO)}</textarea></label>
     <p class="ex">Use {nome}, {especialidade}, {medico}, {dia}, {data} e {local}: eles são trocados pelos dados de cada paciente.</p>
   </div>
+  ${painelLembreteHTML()}
   ${painelLgpdHTML()}
   <div class="panel"><div class="row" style="justify-content:space-between"><span class="ex">Apagar este evento remove também os médicos, as inscrições e as listas dele.</span>
     <button class="sbtn perigo" onclick="apagarEvento()">Apagar evento</button></div></div>`;
 }
+/* ---------------- WhatsApp do notebook ---------------- */
+function statusRoboHTML(){
+  if(!robo) return `<span class="chip c-wait">Notebook ainda não configurado</span>`;
+  const min = robo.visto_em ? (Date.now() - new Date(robo.visto_em).getTime()) / 60000 : 1e9;
+  if(min > 4) return `<span class="chip c-x">Notebook desligado ou sem internet</span> <span class="ex">${robo.visto_em ? 'visto pela última vez ' + hora(robo.visto_em) : 'nunca conectou'}</span>`;
+  if(!robo.conectado) return `<span class="chip c-gold">Notebook ligado, WhatsApp desconectado</span> <span class="ex">${esc(robo.situacao)}</span>`;
+  return `<span class="chip c-ok">Notebook conectado</span> <span class="ex">WhatsApp ${esc(fmtTel(String(robo.numero).replace(/^55/, '')))}</span>`;
+}
+function painelLembreteHTML(){
+  const falta = !('lembrete_ativo' in evento);
+  const horas = Array.from({ length: 12 }, (_, k) => k + 8);
+  return `<div class="panel">
+    <h2>Lembrete na véspera (WhatsApp)</h2>
+    ${falta ? '<div class="aviso erro">Falta rodar a atualização do banco (SQL do WhatsApp) para usar o lembrete.</div>' : ''}
+    <div class="row"><b>Situação:</b> ${statusRoboHTML()}</div>
+    <div class="row">
+      <label class="tog"><input type="checkbox" ${evento.lembrete_ativo ? 'checked' : ''} ${falta ? 'disabled' : ''} onchange="salvarEvento('lembrete_ativo',this.checked)"> Mandar lembrete na véspera para os confirmados</label>
+      <label class="tog">a partir de <select ${falta ? 'disabled' : ''} onchange="salvarEvento('lembrete_hora',+this.value)">${horas.map(h => `<option value="${h}" ${(evento.lembrete_hora || 10) === h ? 'selected' : ''}>${h}h</option>`).join('')}</select></label>
+    </div>
+    <label class="campo">Texto do lembrete<textarea rows="3" ${falta ? 'disabled' : ''} onchange="salvarEvento('msg_lembrete',this.value)">${esc(evento.msg_lembrete || MSG_LEMBRETE)}</textarea></label>
+    <p class="ex">O notebook manda um por um, com intervalo de 1 a 2 minutos, até as 20h do dia anterior ao evento (${dataBR(evento.data)}). Quem responder NÃO fica como Cancelado e aparece na aba 3 para a equipe.</p>
+  </div>`;
+}
+function infoWhats(x){
+  const p = [];
+  if(x.whats_resposta) p.push(`💬 “${esc(String(x.whats_resposta).slice(0, 80))}” · ${hora(x.whats_resposta_em)}`);
+  if(x.lembrete_enviado_em) p.push(`🔔 lembrete enviado ${hora(x.lembrete_enviado_em)}`);
+  return p.length ? `<div class="wz">${p.join('<br>')}</div>` : '';
+}
+function painelWhatsHTML(){
+  const pend = respostas.filter(r => r.aviso && !r.visto);
+  const nome = r => { const x = inscricoes.find(y => y.id === r.inscricao_id); return x ? x.nome : 'Paciente'; };
+  const ult = respostas.slice(0, 1)[0];
+  return `<div class="panel">
+    <div class="row" style="justify-content:space-between"><h2>Respostas do WhatsApp</h2><div>${statusRoboHTML()}</div></div>
+    <p class="ex">Mande as confirmações pelo WhatsApp ${robo && robo.numero ? '<b>' + esc(fmtTel(String(robo.numero).replace(/^55/, ''))) + '</b>' : 'do número ligado ao notebook'}: assim, quando o paciente responder SIM, ele fica Confirmado sozinho. Quem responder NÃO fica Cancelado e aparece aqui.</p>
+    ${pend.length ? `<div class="row" style="justify-content:space-between"><b>${pend.length} para a equipe ver</b><button class="sbtn" onclick="vistoTodos()">Marcar todas como vistas</button></div>
+      <div class="wlista">${pend.map(r => `<div class="witem"><div><b>${esc(nome(r))}</b> <span class="ex">· ${esc(fmtTel(String(r.telefone).replace(/^55/, '')))} · ${hora(r.recebido_em)}</span>
+        <q>${esc(r.texto)}</q><span class="chip ${r.entendido === 'nao' ? 'c-x' : 'c-gold'}" style="margin-top:6px">${esc(r.acao)}</span></div>
+        <button class="sbtn" onclick="vistoResposta('${r.id}')">Visto</button></div>`).join('')}</div>`
+      : `<p class="ex">${respostas.length ? `Nada pendente. ${respostas.length} resposta(s) recebida(s) neste evento; a última às ${hora(ult.recebido_em)}.` : 'Nenhuma resposta recebida ainda neste evento.'}</p>`}
+  </div>`;
+}
+async function vistoResposta(id){
+  try{ await api(`mm_whats_respostas?id=eq.${id}`, { method:'PATCH', prefer:'return=minimal', body:{ visto:true } });
+    const r = respostas.find(y => y.id === id); if(r) r.visto = true; mostrarAba(); }
+  catch(e){ toast('Não consegui salvar: ' + e.message); }
+}
+async function vistoTodos(){
+  const ids = respostas.filter(r => r.aviso && !r.visto).map(r => r.id); if(!ids.length) return;
+  try{ await api(`mm_whats_respostas?id=in.(${ids.join(',')})`, { method:'PATCH', prefer:'return=minimal', body:{ visto:true } });
+    respostas.forEach(r => { if(ids.includes(r.id)) r.visto = true; }); mostrarAba(); }
+  catch(e){ toast('Não consegui salvar: ' + e.message); }
+}
+
 /* ---------------- LGPD: prazo de guarda e exclusão ---------------- */
 function eventosVencidos(){
   const limite = new Date(); limite.setMonth(limite.getMonth() - PRAZO_GUARDA_MESES);
@@ -594,11 +663,11 @@ function selStatus(x){
 function abaLis(){
   if(!medicos.length){ T.innerHTML = '<div class="panel"><div class="vazio">Cadastre os médicos na aba 1.</div></div>'; return; }
   const dist = distribuicao();
-  T.innerHTML = medicos.map(m => {
+  T.innerHTML = painelWhatsHTML() + medicos.map(m => {
     const { v, sel, espera } = dist[m.id];
     const manuais = o => inscricoes.filter(x => x.origem === o && x.medico_id === m.id);
     const linhaForm = x => `<tr class="${saiu(x) ? 'linha-fora' : ''}"><td>${esc(x.nome)}</td><td>${dataBR(x.nascimento)}</td><td>${fmtCPF(x.cpf)}</td><td>${fmtTel(x.whatsapp)}</td>
-      <td>${selStatus(x)}</td><td>${x.medico_id === m.id ? '<span class="chip c-gold">ESCOLHIDO</span> ' : ''}${ORIGEM_ROTULO[x.origem]}${x.obs ? ' · ' + esc(x.obs) : ''}</td>
+      <td>${selStatus(x)}${infoWhats(x)}</td><td>${x.medico_id === m.id ? '<span class="chip c-gold">ESCOLHIDO</span> ' : ''}${ORIGEM_ROTULO[x.origem]}${x.obs ? ' · ' + esc(x.obs) : ''}</td>
       <td style="white-space:nowrap"><a class="wa" target="_blank" rel="noopener" href="${linkWA(x, m)}">WhatsApp</a>
         <select class="trocar" aria-label="Trocar por" onchange="trocarPaciente('${x.id}','${m.id}',this.value)"><option value="">Trocar por…</option>${opcoesPacientes(m, x.id)}</select>
         <button class="sbtn perigo" style="padding:6px 10px" title="Retirar da lista" aria-label="Retirar da lista" onclick="retirarPaciente('${x.id}')">✕</button></td></tr>`;
@@ -607,7 +676,7 @@ function abaLis(){
       <td><input type="date" value="${x.nascimento || ''}" onchange="salvarIns('${x.id}','nascimento',this.value||null)"></td>
       <td><input value="${fmtCPF(x.cpf)}" inputmode="numeric" placeholder="CPF" oninput="salvarDepois('${x.id}','cpf',this.value.replace(/\\D/g,''))" onchange="salvarIns('${x.id}','cpf',this.value.replace(/\\D/g,''))"></td>
       <td><input value="${fmtTel(x.whatsapp)}" inputmode="numeric" placeholder="Telefone" oninput="salvarDepois('${x.id}','whatsapp',this.value.replace(/\\D/g,''))" onchange="salvarIns('${x.id}','whatsapp',this.value.replace(/\\D/g,''))"></td>
-      <td>${selStatus(x)}</td><td>${ORIGEM_ROTULO[o]} <button class="sbtn perigo" title="Liberar linha" aria-label="Liberar linha" onclick="removerIns('${x.id}')">✕</button></td>
+      <td>${selStatus(x)}${infoWhats(x)}</td><td>${ORIGEM_ROTULO[o]} <button class="sbtn perigo" title="Liberar linha" aria-label="Liberar linha" onclick="removerIns('${x.id}')">✕</button></td>
       <td>${digits(x.whatsapp).length >= 10 ? `<a class="wa" target="_blank" rel="noopener" href="${linkWA(x, m)}">WhatsApp</a>` :
         (String(x.nome || '').trim() ? '' : `<select class="trocar" aria-label="Usar inscrito do formulário" onchange="usarNaReserva('${m.id}','${o}',this.value,'${x.id}')"><option value="">ou usar inscrito do formulário…</option>${opcoesPacientes(m)}</select>`)}</td></tr>`;
     const vazias = (n, o) => Array.from({ length: Math.max(0, n) }, () => `<tr class="linha-reserva"><td colspan="5" class="ex">Reservado para ${o === 'prefeitura' ? 'a Prefeitura' : 'a UNASP'}</td>
@@ -742,6 +811,10 @@ document.addEventListener('visibilitychange', () => {
   if(document.visibilityState === 'visible' && perfil && !document.getElementById('telaApp').classList.contains('hidden')
      && !document.activeElement.matches('input,textarea,select')) carregarTudo();
 });
+setInterval(() => {
+  if(document.visibilityState === 'visible' && perfil && !document.getElementById('telaApp').classList.contains('hidden')
+     && !document.activeElement.matches('input,textarea,select')) carregarTudo();
+}, 60000);
 document.getElementById('inSenha').addEventListener('keydown', e => { if(e.key === 'Enter') entrar(); });
 iniciar();
 </script>
