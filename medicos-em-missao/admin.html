@@ -576,7 +576,6 @@ function painelWhatsHTML(){
     </div>
     <div class="wcorpo${aberto ? '' : ' hidden'}">
     <div class="row">${statusRoboHTML()}</div>
-    <p class="ex">O botão <b>WhatsApp</b> de cada paciente manda a confirmação sozinho pelo WhatsApp do notebook${robo && robo.numero ? ', número ' + esc(fmtTel(String(robo.numero).replace(/^55/, ''))) + ',' : ''} uma de cada vez, com intervalo. Quando o paciente responde SIM, fica Confirmado sozinho; quem responde NÃO fica Cancelado e aparece aqui. "abrir" abre a conversa no WhatsApp deste aparelho, como antes.</p>
     ${pend.length ? `<div class="row" style="justify-content:space-between"><b>${pend.length} para a equipe ver</b><button class="sbtn" onclick="vistoTodos()">Marcar todas como vistas</button></div>
       <div class="wlista">${pend.map(r => `<div class="witem"><div><b>${esc(nome(r))}</b> <span class="ex">· ${esc(fmtTel(String(r.telefone).replace(/^55/, '')))} · ${hora(r.recebido_em)}</span>
         <q>${esc(r.texto)}</q><span class="chip ${r.entendido === 'nao' ? 'c-x' : 'c-gold'}" style="margin-top:6px">${esc(r.acao)}</span>
