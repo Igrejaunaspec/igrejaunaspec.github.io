@@ -14,7 +14,10 @@ const meuEmail = () => (perfil && perfil.email) || (sessao && sessao.email) || '
    tem "acesso_medicos" no perfil lê e edita — o banco (RLS) também confere.
 ====================================================================== */
 const LINK_FORMULARIO = location.origin + '/medicos-em-missao/';
-const MSG_PADRAO = 'Olá, {nome}! Sua consulta de {especialidade} com {medico} no Médicos em Missão está agendada para {dia}, {data}, no {local}. Você confirma presença? Responda SIM ou NÃO.';
+const MSG_ANTIGA = 'Olá, {nome}! Sua consulta de {especialidade} com {medico} no Médicos em Missão está agendada para {dia}, {data}, no {local}. Você confirma presença? Responda SIM ou NÃO.';
+const MSG_PADRAO = 'Olá, {nome}! Sua consulta de {especialidade} com {medico} no Médicos em Missão está agendada para {dia}, {data}, às {horario}, no {local}. Por favor, chegue 1 hora antes, às {chegada}. Você confirma presença? Responda SIM ou NÃO.';
+const hhmm = t => t ? String(t).slice(0, 5) : '';
+const menosUmaHora = t => { if(!t) return ''; const [h, m] = String(t).split(':').map(Number); const x = (h * 60 + m - 60 + 1440) % 1440; return String(Math.floor(x / 60)).padStart(2, '0') + ':' + String(x % 60).padStart(2, '0'); };
 const MSG_LEMBRETE = 'Olá, {nome}! Lembrete: amanhã, {dia}, {data}, é a sua consulta de {especialidade} no Médicos em Missão, no {local}. Se não puder ir, responda NÃO para passarmos a vaga para outra pessoa.';
 const STATUS = [['pendente','Pendente'],['confirmado','Confirmado'],['nao_respondeu','Não respondeu'],['cancelado','Cancelado']];
 const PRAZO_GUARDA_MESES = 6; // LGPD: dados das inscrições são apagados depois desse prazo (o mesmo informado no formulário)
@@ -118,7 +121,16 @@ function distribuicao(){
   return res;
 }
 function mensagem(x, m){
-  const modelo = (evento.msg_whatsapp || '').trim() || MSG_PADRAO;
+  let modelo = (evento.msg_whatsapp || '').trim() || MSG_PADRAO;
+  if(modelo === MSG_ANTIGA) modelo = MSG_PADRAO;                       // o texto antigo (sem horário) vira o novo
+  if(x.horario && !/\{horario\}/.test(modelo)){                       // modelo próprio sem {horario}: acrescenta o horário
+    const frase = ' Horário da consulta: {horario}. Por favor, chegue 1 hora antes, às {chegada}.';
+    modelo = /Você confirma/.test(modelo) ? modelo.replace(/\s*Você confirma/, frase + ' Você confirma') : modelo + frase;
+  }
+  if(!x.horario){                                                      // sem horário ainda: tira as partes do horário
+    modelo = modelo.replace(/,? às \{horario\}/g, '').replace(/\s*[^.!?]*\{chegada\}[^.!?]*[.!?]/g, '').replace(/\{horario\}/g, '');
+  }
+  modelo = modelo.replace(/\{horario\}/g, hhmm(x.horario)).replace(/\{chegada\}/g, menosUmaHora(x.horario));
   return modelo.replace(/\{nome\}/g, (x.nome || '').split(' ')[0]).replace(/\{especialidade\}/g, m.especialidade)
     .replace(/\{medico\}/g, m.nome || 'o médico').replace(/\{data\}/g, dataBR(evento.data)).replace(/\{dia\}/g, diaSemana(evento.data))
     .replace(/\{local\}/g, evento.local || '');
@@ -181,8 +193,8 @@ function abaMes(){
   </div>
   <div class="panel">
     <h2>Mensagem de confirmação (WhatsApp)</h2>
-    <label class="campo">Modelo<textarea rows="4" onchange="MM.salvarEvento('msg_whatsapp',this.value)">${esc(evento.msg_whatsapp || MSG_PADRAO)}</textarea></label>
-    <p class="ex">Use {nome}, {especialidade}, {medico}, {dia}, {data} e {local}: eles são trocados pelos dados de cada paciente.</p>
+    <label class="campo">Modelo<textarea rows="4" onchange="MM.salvarEvento('msg_whatsapp',this.value)">${esc(!evento.msg_whatsapp || evento.msg_whatsapp === MSG_ANTIGA ? MSG_PADRAO : evento.msg_whatsapp)}</textarea></label>
+    <p class="ex">Use {nome}, {especialidade}, {medico}, {dia}, {data}, {local}, {horario} (horário da consulta) e {chegada} (1 hora antes): eles são trocados pelos dados de cada paciente. O horário de cada paciente é colocado na aba 3.</p>
   </div>
   ${painelLembreteHTML()}
   ${painelLgpdHTML()}
@@ -193,14 +205,16 @@ function abaMes(){
 // Botão "WhatsApp" do paciente: a confirmação sai sozinha pelo notebook (fila); "abrir" ainda abre o WhatsApp como antes
 function botaoWA(x, m){
   const f = fila.find(y => y.rotulo === 'conf:' + x.id);
-  const st = !f ? '' : f.enviado_em ? `✓ enviada ${hora(f.enviado_em)}` : f.erro ? `⚠ ${esc(f.erro)}` : '⏳ na fila do notebook';
-  return `<button class="wa" onclick="MM.enviarConfirmacao('${x.id}','${m.id}')" title="Manda a confirmação pelo WhatsApp do notebook">WhatsApp</button>
+  const st = !f ? '' : f.enviado_em ? `enviada ${hora(f.enviado_em)}` : f.erro ? `⚠ ${esc(f.erro)}` : '⏳ na fila do notebook';
+  const [cls, rot] = !f ? ['cinza', 'WhatsApp'] : f.enviado_em ? ['', 'Enviado ✓'] : f.erro ? ['erro', 'Não foi'] : ['cinza', 'Enviando…'];
+  return `<button class="wa ${cls}" onclick="MM.enviarConfirmacao('${x.id}','${m.id}')" title="${f && f.enviado_em ? 'Já enviada. Clique para mandar de novo.' : 'Manda a confirmação pelo WhatsApp do notebook'}">${rot}</button>
     <span class="wa-st">${st}${st ? ' · ' : ''}<a href="${linkWA(x, m)}" target="_blank" rel="noopener">abrir</a></span>`;
 }
 async function enviarConfirmacao(id, medicoId){
   const x = inscricoes.find(y => y.id === id), m = medicos.find(y => y.id === medicoId);
   if(!x || !m) return;
   if(digits(x.whatsapp).length < 10){ toast('Esse paciente está sem WhatsApp com DDD.'); return; }
+  if(('horario' in x) && !x.horario && !confirm(`${x.nome} ainda está sem horário da consulta. Mandar a confirmação mesmo assim (sem o horário)?`)) return;
   if(!filaOk){ window.open(linkWA(x, m), '_blank', 'noopener'); return; }   // banco ainda sem a fila: abre o WhatsApp como antes
   const f = fila.find(y => y.rotulo === 'conf:' + id);
   if(f && !f.enviado_em && !f.erro){ toast('Já está na fila do notebook.'); return; }
@@ -446,6 +460,11 @@ async function verFoto(caminho){
 }
 
 // ---- 3. Listas e confirmação
+function campoHorario(x){
+  const tem = 'horario' in x;
+  return `<input type="time" value="${hhmm(x.horario)}" aria-label="Horário da consulta" style="width:116px" ${tem ? '' : 'disabled title="Falta rodar a atualização do banco"'}
+    onchange="MM.salvarIns('${x.id}','horario',this.value||null)">${x.horario ? `<div class="wz">chegar ${menosUmaHora(x.horario)}</div>` : ''}`;
+}
 function selStatus(x){
   return `<select aria-label="Confirmação" onchange="MM.mudarStatus('${x.id}',this.value)">${STATUS.map(([v, n]) => `<option value="${v}" ${x.status === v ? 'selected' : ''}>${n}</option>`).join('')}</select>`;
 }
@@ -456,7 +475,7 @@ function abaLis(){
     const { v, sel, espera } = dist[m.id];
     const manuais = o => inscricoes.filter(x => x.origem === o && x.medico_id === m.id);
     const linhaForm = x => `<tr class="${saiu(x) ? 'linha-fora' : ''}"><td>${esc(x.nome)}</td><td>${dataBR(x.nascimento)}</td><td>${fmtCPF(x.cpf)}</td><td>${fmtTel(x.whatsapp)}</td>
-      <td>${selStatus(x)}${infoWhats(x)}</td><td>${x.medico_id === m.id ? '<span class="chip c-gold">ESCOLHIDO</span> ' : ''}${ORIGEM_ROTULO[x.origem]}${x.obs ? ' · ' + esc(x.obs) : ''}</td>
+      <td>${campoHorario(x)}</td><td>${selStatus(x)}${infoWhats(x)}</td><td>${x.medico_id === m.id ? '<span class="chip c-gold">ESCOLHIDO</span> ' : ''}${ORIGEM_ROTULO[x.origem]}${x.obs ? ' · ' + esc(x.obs) : ''}</td>
       <td style="white-space:nowrap">${botaoWA(x, m)}
         <select class="trocar" aria-label="Trocar por" onchange="MM.trocarPaciente('${x.id}','${m.id}',this.value)"><option value="">Trocar por…</option>${opcoesPacientes(m, x.id)}</select>
         <button class="sbtn perigo" style="padding:6px 10px" title="Retirar da lista" aria-label="Retirar da lista" onclick="MM.retirarPaciente('${x.id}')">✕</button></td></tr>`;
@@ -465,10 +484,10 @@ function abaLis(){
       <td><input type="date" value="${x.nascimento || ''}" onchange="MM.salvarIns('${x.id}','nascimento',this.value||null)"></td>
       <td><input value="${fmtCPF(x.cpf)}" inputmode="numeric" placeholder="CPF" oninput="MM.salvarDepois('${x.id}','cpf',this.value.replace(/\\D/g,''))" onchange="MM.salvarIns('${x.id}','cpf',this.value.replace(/\\D/g,''))"></td>
       <td><input value="${fmtTel(x.whatsapp)}" inputmode="numeric" placeholder="Telefone" oninput="MM.salvarDepois('${x.id}','whatsapp',this.value.replace(/\\D/g,''))" onchange="MM.salvarIns('${x.id}','whatsapp',this.value.replace(/\\D/g,''))"></td>
-      <td>${selStatus(x)}${infoWhats(x)}</td><td>${ORIGEM_ROTULO[o]} <button class="sbtn perigo" title="Liberar linha" aria-label="Liberar linha" onclick="MM.removerIns('${x.id}')">✕</button></td>
+      <td>${campoHorario(x)}</td><td>${selStatus(x)}${infoWhats(x)}</td><td>${ORIGEM_ROTULO[o]} <button class="sbtn perigo" title="Liberar linha" aria-label="Liberar linha" onclick="MM.removerIns('${x.id}')">✕</button></td>
       <td>${digits(x.whatsapp).length >= 10 ? botaoWA(x, m) :
         (String(x.nome || '').trim() ? '' : `<select class="trocar" aria-label="Usar inscrito do formulário" onchange="MM.usarNaReserva('${m.id}','${o}',this.value,'${x.id}')"><option value="">ou usar inscrito do formulário…</option>${opcoesPacientes(m)}</select>`)}</td></tr>`;
-    const vazias = (n, o) => Array.from({ length: Math.max(0, n) }, () => `<tr class="linha-reserva"><td colspan="5" class="ex">Reservado para ${o === 'prefeitura' ? 'a Prefeitura' : 'a UNASP'}</td>
+    const vazias = (n, o) => Array.from({ length: Math.max(0, n) }, () => `<tr class="linha-reserva"><td colspan="6" class="ex">Reservado para ${o === 'prefeitura' ? 'a Prefeitura' : 'a UNASP'}</td>
       <td>${ORIGEM_ROTULO[o]}</td><td style="white-space:nowrap"><button class="sbtn" onclick="MM.adicionarManual('${m.id}','${o}')">+ Preencher</button>
         <select class="trocar" aria-label="Usar inscrito do formulário" onchange="MM.usarNaReserva('${m.id}','${o}',this.value)"><option value="">ou usar inscrito do formulário…</option>${opcoesPacientes(m)}</select></td></tr>`).join('');
     const pref = manuais('prefeitura'), nasp = manuais('nasp');
@@ -477,10 +496,10 @@ function abaLis(){
     const conf = [...sel, ...pref, ...nasp].filter(x => x.status === 'confirmado').length;
     const fora = inscricoes.filter(x => x.especialidade === m.especialidade && classe(x) === 'ok' && saiu(x));
     return `<div class="panel doc"><div class="mm-doc-cab"><b>${esc(m.especialidade)}${m.nome ? ' · ' + esc(m.nome) : ''}</b><span>${ocupadas} de ${m.pacientes} vagas · ${conf} confirmados</span></div>
-      <div class="tw" style="padding:0 12px"><table><thead><tr><th>Nome</th><th>Nascimento</th><th>CPF</th><th>Telefone</th><th>Confirmação</th><th>Obs.</th><th></th></tr></thead>
+      <div class="tw" style="padding:0 12px"><table><thead><tr><th>Nome</th><th>Nascimento</th><th>CPF</th><th>Telefone</th><th>Horário</th><th>Confirmação</th><th>Obs.</th><th></th></tr></thead>
       <tbody>${sel.map(linhaForm).join('')}
-        ${sel.length < v.form ? `<tr><td colspan="7" class="ex">${v.form - sel.length} vaga(s) do formulário ainda sem inscrito.</td></tr>` : ''}
-        <tr class="add-pac"><td colspan="7"><label class="tog">+ Adicionar paciente
+        ${sel.length < v.form ? `<tr><td colspan="8" class="ex">${v.form - sel.length} vaga(s) do formulário ainda sem inscrito.</td></tr>` : ''}
+        <tr class="add-pac"><td colspan="8"><label class="tog">+ Adicionar paciente
           <select onchange="MM.adicionarPaciente('${m.id}',this.value)"><option value="">Escolha uma pessoa inscrita…</option>${opcoesPacientes(m)}</select></label></td></tr>
         ${pref.map(x => linhaManual(x, 'prefeitura')).join('')}${vazias(v.pref - pref.length, 'prefeitura')}
         ${nasp.map(x => linhaManual(x, 'nasp')).join('')}${vazias(v.nasp - nasp.length, 'nasp')}
@@ -582,7 +601,7 @@ function abaMs(){
   const blocos = medicos.map(m => {
     const lista = [...(dist[m.id] ? dist[m.id].sel : []), ...inscricoes.filter(x => ehManual(x) && x.medico_id === m.id)].filter(x => x.status === 'confirmado');
     const txt = `${m.especialidade}${m.nome ? ' · ' + m.nome : ''}\n` + (lista.length ? lista.map((x, j) =>
-      `${j + 1}. ${x.nome} · Nasc. ${dataBR(x.nascimento)} · CPF ${fmtCPF(x.cpf)} · ${fmtTel(x.whatsapp)}`).join('\n') : '(nenhum confirmado ainda)');
+      `${j + 1}. ${x.horario ? hhmm(x.horario) + ' · ' : ''}${x.nome} · Nasc. ${dataBR(x.nascimento)} · CPF ${fmtCPF(x.cpf)} · ${fmtTel(x.whatsapp)}`).join('\n') : '(nenhum confirmado ainda)');
     return { m, lista, txt };
   });
   const tudo = blocos.map(b => b.txt).join('\n\n');
@@ -663,6 +682,8 @@ const CSS_MM = `#paginaMedicos{--line:#DCE2EA;--card:#fff;--fg:#1A2433;--brand:#
 @media (max-width:700px){ #paginaMedicos .panel{padding:14px} #paginaMedicos .panel.doc{padding:0} #paginaMedicos .mm-ev select{min-width:0;width:100%} #paginaMedicos .mm-ev{flex:1 1 100%} }
 #paginaMedicos .subabas .rot{max-width:none;opacity:1}
 #paginaMedicos .row > input{font:inherit;font-size:14.5px;padding:7px 10px;border:1px solid var(--mm-line);border-radius:10px;background:#fff;color:inherit}
+#paginaMedicos .wa.cinza{background:#8A94A3}
+#paginaMedicos .wa.erro{background:var(--mm-warn)}
 `;
 function injetarEstilo(){
   if(document.getElementById('estiloMedicos')) return;
