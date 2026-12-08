@@ -5884,7 +5884,7 @@ function montarAbas(){
     b.title = 'Mapa da igreja (em construção)';
     b.onclick = () => {
       if(window.abrirMapaIgreja) return window.abrirMapaIgreja();
-      const sc = document.createElement('script'); sc.src = '/assets/mapa-igreja.js?v=7'; sc.charset = 'utf-8';
+      const sc = document.createElement('script'); sc.src = '/assets/mapa-igreja.js?v=8'; sc.charset = 'utf-8';
       sc.onload = () => window.abrirMapaIgreja(); document.head.appendChild(sc);
     };
     b.dataset.culto = 'mapa';
