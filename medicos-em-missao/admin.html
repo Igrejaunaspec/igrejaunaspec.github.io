@@ -215,6 +215,7 @@ th{color:#7A8697}
     <button role="tab" data-t="ins" aria-selected="false"><span class="n">2</span>Inscrições</button>
     <button role="tab" data-t="lis" aria-selected="false"><span class="n">3</span>Listas e confirmação<span id="badgeWA"></span></button>
     <button role="tab" data-t="ms" aria-selected="false"><span class="n">4</span>Medical Shift</button>
+    <button role="tab" data-t="msg" aria-selected="false"><span class="n">5</span>Mensagens</button>
   </div>
   <div id="tab"><div class="panel"><div class="vazio">Carregando…</div></div></div>
 </div>
@@ -233,7 +234,7 @@ const MSG_ANTIGA = 'Olá, {nome}! Sua consulta de {especialidade} com {medico} n
 const MSG_PADRAO = 'Olá, {nome}! Sua consulta de {especialidade} com {medico} no Médicos em Missão está agendada para {dia}, {data}, às {horario}, no {local}. Por favor, chegue 1 hora antes, às {chegada}. Você confirma presença? Responda SIM ou NÃO.';
 const hhmm = t => t ? String(t).slice(0, 5) : '';
 const menosUmaHora = t => { if(!t) return ''; const [h, m] = String(t).split(':').map(Number); const x = (h * 60 + m - 60 + 1440) % 1440; return String(Math.floor(x / 60)).padStart(2, '0') + ':' + String(x % 60).padStart(2, '0'); };
-const MSG_LEMBRETE = 'Olá, {nome}! Lembrete: amanhã, {dia}, {data}, é a sua consulta de {especialidade} no Médicos em Missão, no {local}. Se não puder ir, responda NÃO para passarmos a vaga para outra pessoa.';
+const MSG_LEMBRETE = 'Olá, {nome}! Lembrete: amanhã, {dia}, {data}, é a sua consulta de {especialidade} no Médicos em Missão, no {local}{hora}. Se não puder ir, responda NÃO para passarmos a vaga para outra pessoa.';
 const STATUS = [['pendente','Pendente'],['confirmado','Confirmado'],['nao_respondeu','Não respondeu'],['cancelado','Cancelado']];
 const PRAZO_GUARDA_MESES = 6; // LGPD: dados das inscrições são apagados depois desse prazo (o mesmo informado no formulário)
 const ORIGEM_ROTULO = { formulario:'FORMULÁRIO', retorno:'RETORNO', prefeitura:'PREFEITURA', nasp:'UNASP' };
@@ -432,7 +433,7 @@ function mostrarAba(){
   const pend = respostas.filter(r => r.aviso && !r.visto).length;
   document.getElementById('badgeWA').innerHTML = pend ? `<span class="badge" title="Respostas do WhatsApp para a equipe ver">${pend}</span>` : '';
   if(!evento){ T.innerHTML = `<div class="panel"><div class="vazio">Nenhum evento ainda. Clique em <b>+ Novo evento</b> para começar.</div></div>`; return; }
-  ({ mes: abaMes, ins: abaIns, lis: abaLis, ms: abaMs })[aba]();
+  ({ mes: abaMes, ins: abaIns, lis: abaLis, ms: abaMs, msg: abaMsg })[aba]();
 }
 document.querySelectorAll('[role=tab]').forEach(b => b.onclick = () => { aba = b.dataset.t; mostrarAba(); });
 
@@ -474,19 +475,6 @@ function abaMes(){
     <tfoot><tr><th>Total</th><th></th><th>${tot.n}</th><th class="num">${tot.form}</th><th class="num">${tot.pref}</th><th class="num">${tot.nasp}</th><th></th></tr></tfoot></table></div>
     <p class="ex">Os retornos entram dentro das vagas do formulário e são chamados primeiro. Só as especialidades desta tabela aparecem no formulário.</p>
   </div>
-  <div class="panel">
-    <div class="row" style="justify-content:space-between"><h2>Mensagens prontas</h2>
-      <button class="sbtn pri" onclick="enviarParceiros(['pref','nasp'])">Enviar para os dois</button></div>
-    ${linhaParceiro('pref', 'Prefeitura', 'whats_prefeitura')}<pre class="msg" id="mpref">${esc(msg('pref','a Prefeitura'))}</pre>
-    ${linhaParceiro('nasp', 'UNASP', 'whats_nasp')}<pre class="msg" id="mnasp">${esc(msg('nasp','a UNASP'))}</pre>
-    <p class="ex">"Enviar" manda a mensagem pelo WhatsApp do notebook${robo && robo.numero ? ', número ' + esc(fmtTel(String(robo.numero).replace(/^55/, ''))) : ''}. Se o notebook estiver desligado, ela sai assim que ele conectar.</p>
-  </div>
-  <div class="panel">
-    <h2>Mensagem de confirmação (WhatsApp)</h2>
-    <label class="campo">Modelo<textarea rows="4" onchange="salvarEvento('msg_whatsapp',this.value)">${esc(!evento.msg_whatsapp || evento.msg_whatsapp === MSG_ANTIGA ? MSG_PADRAO : evento.msg_whatsapp)}</textarea></label>
-    <p class="ex">Use {nome}, {especialidade}, {medico}, {dia}, {data}, {local}, {horario} (horário da consulta) e {chegada} (1 hora antes): eles são trocados pelos dados de cada paciente. O horário de cada paciente é colocado na aba 3.</p>
-  </div>
-  ${painelLembreteHTML()}
   ${painelLgpdHTML()}
   <div class="panel"><div class="row" style="justify-content:space-between"><span class="ex">Apagar este evento remove também os médicos, as inscrições e as listas dele.</span>
     <button class="sbtn perigo" onclick="apagarEvento()">Apagar evento</button></div></div>`;
@@ -560,10 +548,10 @@ function painelLembreteHTML(){
     <div class="row"><b>Situação:</b> ${statusRoboHTML()}</div>
     <div class="row">
       <label class="tog"><input type="checkbox" ${evento.lembrete_ativo ? 'checked' : ''} ${falta ? 'disabled' : ''} onchange="salvarEvento('lembrete_ativo',this.checked)"> Mandar lembrete na véspera para os confirmados</label>
-      <label class="tog">a partir de <select ${falta ? 'disabled' : ''} onchange="salvarEvento('lembrete_hora',+this.value)">${horas.map(h => `<option value="${h}" ${(evento.lembrete_hora || 10) === h ? 'selected' : ''}>${h}h</option>`).join('')}</select></label>
+      <label class="tog" style="white-space:nowrap">a partir de <select ${falta ? 'disabled' : ''} onchange="salvarEvento('lembrete_hora',+this.value)">${horas.map(h => `<option value="${h}" ${(evento.lembrete_hora || 10) === h ? 'selected' : ''}>${h}h</option>`).join('')}</select></label>
     </div>
     <label class="campo">Texto do lembrete<textarea rows="3" ${falta ? 'disabled' : ''} onchange="salvarEvento('msg_lembrete',this.value)">${esc(evento.msg_lembrete || MSG_LEMBRETE)}</textarea></label>
-    <p class="ex">O notebook manda um por um, com intervalo de 1 a 2 minutos, até as 20h do dia anterior ao evento (${dataBR(evento.data)}). Quem responder NÃO fica como Cancelado e aparece na aba 3 para a equipe.</p>
+    <p class="ex">{hora} vira ", às 09:30. Chegue 1 hora antes, às 08:30" quando o paciente tem horário (e some quando não tem). O notebook manda um por um, com intervalo de 1 a 2 minutos, até as 20h do dia anterior ao evento (${dataBR(evento.data)}). Quem responder NÃO fica como Cancelado e aparece na aba 3 para a equipe.</p>
   </div>`;
 }
 function infoWhats(x){
@@ -916,6 +904,28 @@ async function removerIns(id){
   if(!confirm('Liberar esta linha (apagar o nome digitado)?')) return;
   try{ await api(`mm_inscricoes?id=eq.${id}`, { method:'DELETE', prefer:'return=minimal' }); inscricoes = inscricoes.filter(x => x.id !== id); abaLis(); }
   catch(e){ toast('Não consegui apagar: ' + e.message); }
+}
+
+// ---- 5. Mensagens (prontas para a Prefeitura/UNASP, confirmação e lembrete)
+function abaMsg(){
+  const msg = (q, quem) => `Olá! Segue a distribuição de vagas para ${quem} no Médicos em Missão de ${dataBR(evento.data)}${evento.local ? ', no ' + evento.local : ''}:\n\n` +
+    medicos.map(m => `• ${m.especialidade}${m.nome ? ' (' + m.nome + ')' : ''}: ${vagas(m)[q]} vaga(s)`).join('\n') +
+    `\n\nPor favor, enviem nome, CPF, data de nascimento e telefone dos pacientes.`;
+  T.innerHTML = `
+  <div class="panel">
+    <div class="row" style="justify-content:space-between"><h2>Mensagens prontas</h2>
+      <button class="sbtn pri" onclick="enviarParceiros(['pref','nasp'])">Enviar para os dois</button></div>
+    ${linhaParceiro('pref', 'Prefeitura', 'whats_prefeitura')}<pre class="msg" id="mpref">${esc(msg('pref','a Prefeitura'))}</pre>
+    ${linhaParceiro('nasp', 'UNASP', 'whats_nasp')}<pre class="msg" id="mnasp">${esc(msg('nasp','a UNASP'))}</pre>
+    <p class="ex">"Enviar" manda a mensagem pelo WhatsApp do notebook${robo && robo.numero ? ', número ' + esc(fmtTel(String(robo.numero).replace(/^55/, ''))) : ''}. Se o notebook estiver desligado, ela sai assim que ele conectar.</p>
+  </div>
+  <div class="panel">
+    <h2>Mensagem de confirmação (WhatsApp)</h2>
+    <label class="campo">Modelo<textarea rows="4" onchange="salvarEvento('msg_whatsapp',this.value)">${esc(!evento.msg_whatsapp || evento.msg_whatsapp === MSG_ANTIGA ? MSG_PADRAO : evento.msg_whatsapp)}</textarea></label>
+    <p class="ex">Use {nome}, {especialidade}, {medico}, {dia}, {data}, {local}, {horario} (horário da consulta) e {chegada} (1 hora antes): eles são trocados pelos dados de cada paciente. O horário de cada paciente é colocado na aba 3.</p>
+  </div>
+  ${painelLembreteHTML()}
+`;
 }
 
 // ---- 4. Medical Shift
