@@ -415,7 +415,8 @@ async function removerMedico(id){
 }
 
 // ---- 2. Inscrições
-let filtroIns = '';
+let filtroIns = '', tipoIns = 'todas';   // tipoIns: todas | ok | ret | plano | dup
+function filtrarTipoIns(t){ tipoIns = tipoIns === t ? 'todas' : t; abaIns(); }
 // a lista é redesenhada a cada letra: devolve o cursor para a caixa de busca nova, no mesmo lugar
 function buscarIns(el){
   filtroIns = el.value; const pos = el.selectionStart;
@@ -435,10 +436,12 @@ function abaIns(){
   const c = { ok:0, plano:0, dup:0, ret:0 };
   form.forEach(x => { const k = classe(x); c[k]++; if(k === 'ok' && x.tipo === 'retorno') c.ret++; });
   const f = filtroIns.toLowerCase(), fd = digits(filtroIns);
-  const lista = form.filter(x => !f || (x.nome || '').toLowerCase().includes(f) || (fd && (digits(x.cpf).includes(fd) || digits(x.whatsapp).includes(fd))) || (x.especialidade || '').toLowerCase().includes(f));
+  const doTipo = x => { const k = classe(x); return tipoIns === 'todas' || (tipoIns === 'ret' ? k === 'ok' && x.tipo === 'retorno' : k === tipoIns); };
+  const lista = form.filter(doTipo).filter(x => !f || (x.nome || '').toLowerCase().includes(f) || (fd && (digits(x.cpf).includes(fd) || digits(x.whatsapp).includes(fd))) || (x.especialidade || '').toLowerCase().includes(f));
   T.innerHTML = `<div class="panel"><h2>Inscrições recebidas</h2>
-    <div class="stats"><div class="stat"><b>${form.length}</b><span>recebidas</span></div><div class="stat"><b>${c.ok}</b><span>válidas</span></div>
-      <div class="stat"><b>${c.ret}</b><span>retornos</span></div><div class="stat"><b>${c.plano}</b><span>com plano de saúde</span></div><div class="stat"><b>${c.dup}</b><span>duplicadas</span></div></div>
+    <div class="stats">${[['todas', form.length, 'recebidas'], ['ok', c.ok, 'válidas'], ['ret', c.ret, 'retornos'], ['plano', c.plano, 'com plano de saúde'], ['dup', c.dup, 'duplicadas']]
+      .map(([k, n, r]) => `<button class="stat${tipoIns === k ? ' on' : ''}" onclick="MM.filtrarTipoIns('${k}')" aria-pressed="${tipoIns === k}" title="Mostrar só: ${r}"><b>${n}</b><span>${r}</span></button>`).join('')}</div>
+    ${tipoIns !== 'todas' ? `<p class="ex">Mostrando só as <b>${{ ok:'válidas', ret:'retornos', plano:'com plano de saúde', dup:'duplicadas' }[tipoIns]}</b> (${lista.length}). <button class="sbtn" style="padding:2px 10px" onclick="MM.filtrarTipoIns('todas')">Mostrar todas</button></p>` : ''}
     <p class="ex">A triagem é automática. O paciente nunca vê estes status. Se alguém pedir para apagar os seus dados (direito previsto na LGPD), use <b>Excluir dados</b>: apaga a inscrição e a foto do pedido, sem volta.</p>
     <input id="buscaIns" type="search" placeholder="Buscar por nome, CPF, telefone ou especialidade" value="${esc(filtroIns)}" oninput="MM.buscarIns(this)" style="padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--fg)">
     <div class="tw"><table><thead><tr><th>Envio</th><th>Nome</th><th>Especialidade</th><th>Tipo</th><th>Situação</th><th>Nascimento</th><th>CPF</th><th>WhatsApp</th><th>Pedido</th><th>Autorização</th><th></th></tr></thead><tbody>
@@ -739,6 +742,16 @@ const CSS_MM = `#paginaMedicos{--line:#DCE2EA;--card:#fff;--fg:#1A2433;--brand:#
 #paginaMedicos .wbola.on{background:#1E8E4E}
 #paginaMedicos .wcorpo{display:grid;gap:12px}
 #paginaMedicos .wcorpo.hidden{display:none}
+#paginaMedicos .stat{font:inherit;text-align:left;cursor:pointer;color:inherit}
+#paginaMedicos .stat:hover{border-color:var(--brand)}
+#paginaMedicos .stat.on{background:var(--brand);border-color:var(--brand)}
+#paginaMedicos .stat.on b,#paginaMedicos .stat.on span{color:#fff}
+@media (hover:hover) and (pointer:fine){
+#paginaMedicos .sbtn,#paginaMedicos .wa,#paginaMedicos .stat,#paginaMedicos .witem,#paginaMedicos .panel.doc,#paginaMedicos .wpanel{transition:transform .28s cubic-bezier(.2,.8,.2,1), box-shadow .28s cubic-bezier(.2,.8,.2,1), background-color .16s ease, border-color .16s ease}
+#paginaMedicos .sbtn:not([disabled]):hover,#paginaMedicos .wa:hover,#paginaMedicos .stat:hover{transform:scale(var(--flutua,1.035));box-shadow:0 0 0 1px rgba(20,32,52,.04),0 3px 10px rgba(20,32,52,.10),0 10px 32px rgba(20,32,52,.16)}
+#paginaMedicos .witem:hover,#paginaMedicos .panel.doc:has(> .doc-cab:hover),#paginaMedicos .wpanel:has(> .wcab:hover){transform:translateY(-3px) scale(var(--flutua,1.006));box-shadow:0 0 0 1px rgba(20,32,52,.04),0 3px 10px rgba(20,32,52,.10),0 10px 32px rgba(20,32,52,.16)}
+#paginaMedicos .doc-cab:hover{filter:none}
+}
 `;
 function injetarEstilo(){
   if(document.getElementById('estiloMedicos')) return;
@@ -783,5 +796,13 @@ document.addEventListener('visibilitychange', () => {
   if(document.visibilityState === 'visible' && cultoAtual === 'medicos' && document.getElementById('mmTab')
      && !(document.activeElement && document.activeElement.matches('input,textarea,select'))) carregarTudo();
 });
-window.MM = { abrirTodosMedicos, adicionarManual, adicionarPaciente, alternarMedico, alternarWhats, apagarEvento, apagarVencidas, buscarIns, copiar, definirAtivo, enviarConfirmacao, enviarParceiros, excluirDadosPessoa, mudarStatus, novoMedico, removerIns, removerMedico, retirarPaciente, salvarDepois, salvarEvento, salvarIns, salvarMedico, trocarPaciente, usarNaReserva, verFoto, vistoResposta, vistoTodos, trocarEvento, novoEvento, carregarTudo, irAba };
+/* "flutuar" igual ao do Calendário: itens largos crescem no máximo ~8px de cada lado */
+document.addEventListener('mouseover', e => {
+  const el = e.target && e.target.closest ? e.target.closest('#paginaMedicos .sbtn,#paginaMedicos .wa,#paginaMedicos .stat,#paginaMedicos .witem,#paginaMedicos .panel.doc,#paginaMedicos .wpanel') : null;
+  if(!el || el.dataset.flutuaW == el.offsetWidth) return;
+  const w = el.offsetWidth || 1, h = el.offsetHeight || 1;
+  el.style.setProperty('--flutua', Math.min(1.035, 1 + 16 / Math.max(w, h)).toFixed(4));
+  el.dataset.flutuaW = w;
+}, { passive:true });
+window.MM = { abrirTodosMedicos, adicionarManual, adicionarPaciente, alternarMedico, alternarWhats, apagarEvento, apagarVencidas, buscarIns, copiar, definirAtivo, enviarConfirmacao, enviarParceiros, excluirDadosPessoa, filtrarTipoIns, mudarStatus, novoMedico, removerIns, removerMedico, retirarPaciente, salvarDepois, salvarEvento, salvarIns, salvarMedico, trocarPaciente, usarNaReserva, verFoto, vistoResposta, vistoTodos, trocarEvento, novoEvento, carregarTudo, irAba };
 })();
