@@ -283,7 +283,7 @@ function painelWhatsHTML(){
       <span class="wcab-dir">${pend.length ? `<span class="wpend" title="${pend.length} mensagem(ns) para a equipe resolver">💬 ${pend.length}</span>` : ''}
         <span class="wbola ${ok ? 'on' : ''}" title="${ok ? 'Notebook conectado' : 'Notebook desligado ou WhatsApp desconectado'}"></span></span>
     </div>
-    <div class="wcorpo${aberto ? '' : ' hidden'}">
+    <div class="wcorpo${aberto ? '' : ' fechado'}"><div class="wdentro">
     <div class="row">${statusRoboHTML()}</div>
     ${pend.length ? `<div class="row" style="justify-content:space-between"><b>${pend.length} para a equipe ver</b><button class="sbtn" onclick="MM.vistoTodos()">Marcar todas como vistas</button></div>
       <div class="wlista">${pend.map(r => `<div class="witem"><div><b>${esc(nome(r))}</b> <span class="ex">· ${esc(fmtTel(String(r.telefone).replace(/^55/, '')))} · ${hora(r.recebido_em)}</span>
@@ -296,14 +296,17 @@ function painelWhatsHTML(){
         <span class="chip ${r.entendido === 'cancelado' ? 'c-x' : r.entendido === 'confirmado' ? 'c-ok' : 'c-wait'}" style="margin-left:6px">${r.entendido === 'confirmado' ? 'Confirmou' : r.entendido === 'cancelado' ? 'Cancelou' : 'Só respondeu'}</span>
         <div class="ex" style="margin-top:4px">${esc(String(r.acao || '').replace(/^Claude: ?/, ''))}</div>
         ${r.texto && r.texto !== '(sem resposta)' ? `<q>${esc(r.texto)}</q>` : ''}</div></div>`).join('')}</div></div>` : ''}
-    </div>
+    </div></div>
   </div>`;
 }
 let whatsAberto = (() => { try{ return localStorage.getItem('mm.whatsAberto') === '1'; }catch(e){ return false; } })();
 function alternarWhats(){
   whatsAberto = !whatsAberto;
   try{ localStorage.setItem('mm.whatsAberto', whatsAberto ? '1' : '0'); }catch(e){}
-  mostrarAba();
+  const cab = document.querySelector('.wcab'); if(!cab){ mostrarAba(); return; }
+  cab.nextElementSibling.classList.toggle('fechado', !whatsAberto);   // abre e fecha suave (sem redesenhar a aba)
+  cab.setAttribute('aria-expanded', whatsAberto);
+  const seta = cab.querySelector('.seta'); if(seta) seta.textContent = whatsAberto ? '▾' : '▸';
 }
 async function vistoResposta(id){
   try{ await api(`mm_whats_respostas?id=eq.${id}`, { method:'PATCH', prefer:'return=minimal', body:{ visto:true } });
@@ -503,7 +506,7 @@ function abaLis(){
     const fora = inscricoes.filter(x => x.especialidade === m.especialidade && classe(x) === 'ok' && saiu(x));
     const aberto = medicosAbertos.has(m.id);
     return `<div class="panel doc"><div class="mm-doc-cab doc-cab" role="button" tabindex="0" aria-expanded="${aberto}" title="Clique para abrir ou fechar" onclick="MM.alternarMedico(this,'${m.id}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}"><b><span class="seta">${aberto ? '▾' : '▸'}</span> ${esc(m.especialidade)}${m.nome ? ' · ' + esc(m.nome) : ''}</b><span>${ocupadas} de ${m.pacientes} vagas · ${conf} confirmados</span></div>
-      <div class="doc-corpo${aberto ? '' : ' hidden'}">
+      <div class="doc-corpo${aberto ? '' : ' fechado'}"><div class="doc-dentro">
       <div class="tw" style="padding:0 12px"><table><thead><tr><th>Nome</th><th>Nascimento</th><th>CPF</th><th>Telefone</th><th>Horário</th><th>Confirmação</th><th>Obs.</th><th></th></tr></thead>
       <tbody>${sel.map(linhaForm).join('')}
         ${sel.length < v.form ? `<tr><td colspan="8" class="ex">${v.form - sel.length} vaga(s) do formulário ainda sem inscrito.</td></tr>` : ''}
@@ -514,15 +517,15 @@ function abaLis(){
       </tbody></table></div>
       <p class="rod">${espera.length ? `<b>Lista de espera (${espera.length}):</b> ${espera.map(x => esc(x.nome)).join(', ')}.` : 'Sem lista de espera.'}
         ${fora.length ? `<br>Saíram (cancelado ou não respondeu): ${fora.map(x => `${esc(x.nome)} <button class="sbtn" style="padding:2px 8px" onclick="MM.mudarStatus('${x.id}','pendente')">voltar</button>`).join(', ')}` : ''}
-        <br>Quem é marcado como "Cancelado" ou "Não respondeu" libera a vaga para o próximo da lista de espera.</p></div></div>`;
+        <br>Quem é marcado como "Cancelado" ou "Não respondeu" libera a vaga para o próximo da lista de espera.</p></div></div></div>`;
   }).join('');
 }
 // cada médico abre e fecha clicando na faixa azul (lembra o que estava aberto neste aparelho)
 const medicosAbertos = new Set((() => { try{ return JSON.parse(localStorage.getItem('mm.medicosAbertos') || '[]'); }catch(e){ return []; } })());
 function guardarAbertos(){ try{ localStorage.setItem('mm.medicosAbertos', JSON.stringify([...medicosAbertos])); }catch(e){} }
 function alternarMedico(cab, id){
-  const corpo = cab.nextElementSibling, abrir = corpo.classList.contains('hidden');
-  corpo.classList.toggle('hidden', !abrir);
+  const corpo = cab.nextElementSibling, abrir = corpo.classList.contains('fechado');
+  corpo.classList.toggle('fechado', !abrir);
   cab.setAttribute('aria-expanded', abrir);
   const seta = cab.querySelector('.seta'); if(seta) seta.textContent = abrir ? '▾' : '▸';
   if(abrir) medicosAbertos.add(id); else medicosAbertos.delete(id);
@@ -752,6 +755,12 @@ const CSS_MM = `#paginaMedicos{--line:#DCE2EA;--card:#fff;--fg:#1A2433;--brand:#
 #paginaMedicos .witem:hover,#paginaMedicos .panel.doc:has(> .doc-cab:hover),#paginaMedicos .wpanel:has(> .wcab:hover){transform:translateY(-3px) scale(var(--flutua,1.006));box-shadow:0 0 0 1px rgba(20,32,52,.04),0 3px 10px rgba(20,32,52,.10),0 10px 32px rgba(20,32,52,.16)}
 #paginaMedicos .doc-cab:hover{filter:none}
 }
+#paginaMedicos .doc-corpo,#paginaMedicos .wcorpo{display:grid;grid-template-rows:1fr;opacity:1;transition:grid-template-rows .38s cubic-bezier(.2,.8,.2,1),opacity .3s ease}
+#paginaMedicos .doc-corpo.fechado,#paginaMedicos .wcorpo.fechado{grid-template-rows:0fr;opacity:0}
+#paginaMedicos .doc-dentro,#paginaMedicos .wdentro{min-height:0;overflow:hidden}
+#paginaMedicos .wpanel{gap:0}
+#paginaMedicos .wdentro{display:grid;gap:12px;padding-top:12px}
+@media (prefers-reduced-motion:reduce){#paginaMedicos .doc-corpo,#paginaMedicos .wcorpo{transition:none}}
 `;
 function injetarEstilo(){
   if(document.getElementById('estiloMedicos')) return;
