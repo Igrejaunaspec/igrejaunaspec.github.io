@@ -471,7 +471,8 @@ function selStatus(x){
 function abaLis(){
   if(!medicos.length){ T.innerHTML = '<div class="panel"><div class="vazio">Cadastre os médicos na aba 1.</div></div>'; return; }
   const dist = distribuicao();
-  T.innerHTML = painelWhatsHTML() + medicos.map(m => {
+  T.innerHTML = painelWhatsHTML() + `<div class="row" style="justify-content:flex-end"><span class="ex">Clique na faixa azul do médico para abrir ou fechar a lista.</span>
+    <button class="sbtn" onclick="MM.abrirTodosMedicos(true)">Abrir todos</button><button class="sbtn" onclick="MM.abrirTodosMedicos(false)">Fechar todos</button></div>` + medicos.map(m => {
     const { v, sel, espera } = dist[m.id];
     const manuais = o => inscricoes.filter(x => x.origem === o && x.medico_id === m.id);
     const linhaForm = x => `<tr class="${saiu(x) ? 'linha-fora' : ''}"><td>${esc(x.nome)}</td><td>${dataBR(x.nascimento)}</td><td>${fmtCPF(x.cpf)}</td><td>${fmtTel(x.whatsapp)}</td>
@@ -495,7 +496,9 @@ function abaLis(){
     const ocupadas = sel.length + pref.filter(preenchida).length + nasp.filter(preenchida).length;
     const conf = [...sel, ...pref, ...nasp].filter(x => x.status === 'confirmado').length;
     const fora = inscricoes.filter(x => x.especialidade === m.especialidade && classe(x) === 'ok' && saiu(x));
-    return `<div class="panel doc"><div class="mm-doc-cab"><b>${esc(m.especialidade)}${m.nome ? ' · ' + esc(m.nome) : ''}</b><span>${ocupadas} de ${m.pacientes} vagas · ${conf} confirmados</span></div>
+    const aberto = medicosAbertos.has(m.id);
+    return `<div class="panel doc"><div class="mm-doc-cab doc-cab" role="button" tabindex="0" aria-expanded="${aberto}" title="Clique para abrir ou fechar" onclick="MM.alternarMedico(this,'${m.id}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}"><b><span class="seta">${aberto ? '▾' : '▸'}</span> ${esc(m.especialidade)}${m.nome ? ' · ' + esc(m.nome) : ''}</b><span>${ocupadas} de ${m.pacientes} vagas · ${conf} confirmados</span></div>
+      <div class="doc-corpo${aberto ? '' : ' hidden'}">
       <div class="tw" style="padding:0 12px"><table><thead><tr><th>Nome</th><th>Nascimento</th><th>CPF</th><th>Telefone</th><th>Horário</th><th>Confirmação</th><th>Obs.</th><th></th></tr></thead>
       <tbody>${sel.map(linhaForm).join('')}
         ${sel.length < v.form ? `<tr><td colspan="8" class="ex">${v.form - sel.length} vaga(s) do formulário ainda sem inscrito.</td></tr>` : ''}
@@ -506,8 +509,23 @@ function abaLis(){
       </tbody></table></div>
       <p class="rod">${espera.length ? `<b>Lista de espera (${espera.length}):</b> ${espera.map(x => esc(x.nome)).join(', ')}.` : 'Sem lista de espera.'}
         ${fora.length ? `<br>Saíram (cancelado ou não respondeu): ${fora.map(x => `${esc(x.nome)} <button class="sbtn" style="padding:2px 8px" onclick="MM.mudarStatus('${x.id}','pendente')">voltar</button>`).join(', ')}` : ''}
-        <br>Quem é marcado como "Cancelado" ou "Não respondeu" libera a vaga para o próximo da lista de espera.</p></div>`;
+        <br>Quem é marcado como "Cancelado" ou "Não respondeu" libera a vaga para o próximo da lista de espera.</p></div></div>`;
   }).join('');
+}
+// cada médico abre e fecha clicando na faixa azul (lembra o que estava aberto neste aparelho)
+const medicosAbertos = new Set((() => { try{ return JSON.parse(localStorage.getItem('mm.medicosAbertos') || '[]'); }catch(e){ return []; } })());
+function guardarAbertos(){ try{ localStorage.setItem('mm.medicosAbertos', JSON.stringify([...medicosAbertos])); }catch(e){} }
+function alternarMedico(cab, id){
+  const corpo = cab.nextElementSibling, abrir = corpo.classList.contains('hidden');
+  corpo.classList.toggle('hidden', !abrir);
+  cab.setAttribute('aria-expanded', abrir);
+  const seta = cab.querySelector('.seta'); if(seta) seta.textContent = abrir ? '▾' : '▸';
+  if(abrir) medicosAbertos.add(id); else medicosAbertos.delete(id);
+  guardarAbertos();
+}
+function abrirTodosMedicos(sim){
+  medicos.forEach(m => sim ? medicosAbertos.add(m.id) : medicosAbertos.delete(m.id));
+  guardarAbertos(); abaLis();
 }
 
 // ---- escolher / trocar / retirar pacientes manualmente
@@ -684,6 +702,9 @@ const CSS_MM = `#paginaMedicos{--line:#DCE2EA;--card:#fff;--fg:#1A2433;--brand:#
 #paginaMedicos .row > input{font:inherit;font-size:14.5px;padding:7px 10px;border:1px solid var(--mm-line);border-radius:10px;background:#fff;color:inherit}
 #paginaMedicos .wa.cinza{background:#8A94A3}
 #paginaMedicos .wa.erro{background:var(--mm-warn)}
+#paginaMedicos .doc-cab{cursor:pointer;user-select:none}
+#paginaMedicos .doc-cab:hover{filter:brightness(1.15)}
+#paginaMedicos .doc-cab .seta{display:inline-block;width:1em}
 `;
 function injetarEstilo(){
   if(document.getElementById('estiloMedicos')) return;
@@ -728,5 +749,5 @@ document.addEventListener('visibilitychange', () => {
   if(document.visibilityState === 'visible' && cultoAtual === 'medicos' && document.getElementById('mmTab')
      && !(document.activeElement && document.activeElement.matches('input,textarea,select'))) carregarTudo();
 });
-window.MM = { adicionarManual, adicionarPaciente, apagarEvento, apagarVencidas, buscarIns, copiar, definirAtivo, enviarConfirmacao, enviarParceiros, excluirDadosPessoa, mudarStatus, novoMedico, removerIns, removerMedico, retirarPaciente, salvarDepois, salvarEvento, salvarIns, salvarMedico, trocarPaciente, usarNaReserva, verFoto, vistoResposta, vistoTodos, trocarEvento, novoEvento, carregarTudo, irAba };
+window.MM = { abrirTodosMedicos, adicionarManual, adicionarPaciente, alternarMedico, apagarEvento, apagarVencidas, buscarIns, copiar, definirAtivo, enviarConfirmacao, enviarParceiros, excluirDadosPessoa, mudarStatus, novoMedico, removerIns, removerMedico, retirarPaciente, salvarDepois, salvarEvento, salvarIns, salvarMedico, trocarPaciente, usarNaReserva, verFoto, vistoResposta, vistoTodos, trocarEvento, novoEvento, carregarTudo, irAba };
 })();
