@@ -624,6 +624,7 @@ async function contarVencidas(){
   }catch(e){ totalVencidas = null; }
 }
 function painelLgpdHTML(){
+  if(!totalVencidas) return '';   // só aparece quando há inscrições com mais de 6 meses para apagar
   const venc = eventosVencidos();
   const info = totalVencidas === null ? 'Verificando…' : totalVencidas === 0
     ? 'Nenhum dado vencido para apagar.'
