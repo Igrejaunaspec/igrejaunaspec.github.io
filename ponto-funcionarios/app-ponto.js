@@ -318,7 +318,7 @@ function htmlIphone(){
     ${copia('1. Endereço', url)}${copia('2. Chave do app (apikey)', SUPABASE_KEY)}${copia('3. Seu código pessoal (não compartilhe)', PF.eu.token_atalho || '')}
     <ol class="pf-passos">
       <li>Abra o app <b>Atalhos</b> → aba <b>Automação</b> → <b>+</b> (Nova automação).</li>
-      <li>Escolha <b>Chegar</b>. Em <b>Local</b>, procure e escolha a igreja. Marque <b>Executar imediatamente</b> e toque em <b>Avançar</b>.</li>
+      <li>Em <b>Localização</b>, escolha <b>Ao Chegar</b>. Em <b>Local</b>, procure e escolha a igreja. Marque <b>Executar Imediatamente</b> e toque em <b>Avançar</b>.</li>
       <li>Toque em <b>Nova automação em branco</b> → <b>Adicionar ação</b> → procure <b>Obter conteúdo do URL</b>.</li>
       <li>Toque em <b>URL</b> e cole o <b>Endereço</b> (item 1).</li>
       <li>Toque na setinha <b>›</b> da ação: em <b>Método</b> escolha <b>POST</b>.</li>
