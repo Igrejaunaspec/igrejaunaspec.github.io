@@ -37,6 +37,11 @@ function fmtH(min, sinal){
   return (neg ? '−' : '+') + t;
 }
 function fmtDist(m){ return m == null ? '' : (m < 1000 ? `${m} m` : `${(m / 1000).toFixed(1).replace('.', ',')} km`); }
+function inicioContagem(f){
+  const c = new Date((f && f.criado_em) || Date.now());
+  const s = inicioSemana(c);
+  return s.getTime() === new Date(c.getFullYear(), c.getMonth(), c.getDate()).getTime() ? s : new Date(s.getTime() + 7 * 864e5);
+}
 function inicioSemana(d){ const x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); const w = (x.getDay() + 6) % 7; x.setDate(x.getDate() - w); return x; }
 
 /* ---------- conta das horas: entrada + próxima saída (até 16h depois) ---------- */
@@ -281,7 +286,7 @@ function htmlMeuPonto(){
       <div class="pf-acoes"><button class="btn" data-a="pedir">Esqueci de bater</button>${pend ? `<span class="pf-tag pf-am">${pend} pedido${pend > 1 ? 's' : ''} aguardando</span>` : ''}</div>
     </div>
   </div><div>
-    ${htmlSemanas(PF.minhas, carga)}
+    ${htmlSemanas(PF.minhas, carga, inicioContagem(PF.eu))}
     ${htmlIphone()}
   </div></div>`;
 }
@@ -291,7 +296,7 @@ function itemMarc(m, podeApagar){
     <div class="pf-muted">${esc(ORIGEM[m.origem] || m.origem)}${m.obs ? ' · ' + esc(m.obs) : ''}</div></div>${tag}
     ${podeApagar ? `<button class="btn small" data-a="apagar" data-id="${esc(m.id)}" title="Apagar marcação">Apagar</button>` : ''}</div>`;
 }
-function htmlSemanas(marcs, carga){
+function htmlSemanas(marcs, carga, desde){
   const hoje = new Date(); const s0 = inicioSemana(hoje);
   const linhas = [0, 1].map(k => {
     const ini = new Date(s0.getTime() - k * 7 * 864e5); const fim = new Date(ini.getTime() + 7 * 864e5);
@@ -302,10 +307,10 @@ function htmlSemanas(marcs, carga){
       if(min > 0) dias.push(`<div class="pf-item"><div class="q">${SEMANA[a.getDay()]}, ${z(a.getDate())}/${z(a.getMonth() + 1)}</div><b>${fmtH(min)}</b></div>`);
     }
     const tot = minutosEntre(marcs, ini, fim);
-    const saldo = k === 0 ? null : tot - carga;
+    const saldo = k === 0 || ini < desde ? null : tot - carga;
     return `<div class="card"><div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline;flex-wrap:wrap">
       <h3 style="margin:0">${k === 0 ? 'Esta semana' : 'Semana passada'}</h3>
-      <span>${fmtH(tot)} de ${fmtH(carga)}${saldo != null ? ` · <span class="${saldo < -0.5 ? 'pf-neg' : saldo > 0.5 ? 'pf-pos' : 'pf-zero'}">${fmtH(saldo, true)}</span>` : ''}</span></div>
+      <span>${fmtH(tot)} de ${fmtH(carga)}${ini < desde ? ' · <span class="pf-tag pf-cinza">antes do início do controle</span>' : ''}${saldo != null ? ` · <span class="${saldo < -0.5 ? 'pf-neg' : saldo > 0.5 ? 'pf-pos' : 'pf-zero'}">${fmtH(saldo, true)}</span>` : ''}</span></div>
       ${dias.join('') || '<p class="pf-muted" style="margin:6px 0 0">Sem horas registradas.</p>'}</div>`;
   });
   return linhas.join('');
@@ -375,12 +380,12 @@ function resumoMes(f){
   const ms = marcsDe(f.id); const carga = (+f.horas_semana || 0) * 60;
   const ini = PF.mes, fim = new Date(PF.mes.getFullYear(), PF.mes.getMonth() + 1, 1);
   const total = minutosEntre(ms, ini, fim);
-  let saldo = 0; const agora = new Date();
+  let saldo = 0; const agora = new Date(); const desde = inicioContagem(f);
   const semanas = semanasDoMes(PF.mes).map(s => {
     const e = new Date(s.getTime() + 7 * 864e5); const t = minutosEntre(ms, s, e);
-    const fechada = e <= agora;
-    if(fechada && s >= PF.mes) saldo += t - carga;
-    return { s, t, fechada, saldo: fechada ? t - carga : null };
+    const fechada = e <= agora, conta = s >= desde;
+    if(fechada && conta && s >= PF.mes) saldo += t - carga;
+    return { s, t, fechada, conta, saldo: fechada && conta ? t - carga : null };
   });
   const foras = ms.filter(m => m.fora && new Date(m.ts) >= ini && new Date(m.ts) < fim).length;
   return { total, saldo, semanas, carga, foras };
@@ -394,7 +399,7 @@ function htmlMes(){
     const r = resumoMes(f);
     return `<div class="pf-item clica" data-ficha="${esc(f.id)}"><div class="q"><b>${esc(f.nome)}</b><div class="pf-muted">${fmtH(r.total)} trabalhadas · carga ${fmtH(r.carga)} por semana${r.foras ? ` · ${r.foras} marcação${r.foras > 1 ? 'ões' : ''} fora da igreja` : ''}</div></div>
       <span class="${r.saldo < -0.5 ? 'pf-neg' : r.saldo > 0.5 ? 'pf-pos' : 'pf-zero'}">${fmtH(r.saldo, true)}</span></div>`;
-  }).join('')}<p class="pf-muted" style="margin:10px 0 0">O saldo soma só as semanas já fechadas que começam neste mês (segunda a domingo). Feriados ainda não entram na conta.</p></div>`;
+  }).join('')}<p class="pf-muted" style="margin:10px 0 0">O saldo soma só as semanas já fechadas que começam neste mês (segunda a domingo). A semana em que a pessoa foi cadastrada não conta: o saldo começa na segunda-feira seguinte. Feriados ainda não entram na conta.</p></div>`;
 }
 function htmlFicha(){
   const f = PF.funcs.find(x => x.id === PF.ficha); if(!f){ PF.ficha = null; return ''; }
@@ -413,7 +418,7 @@ function htmlFicha(){
     <div class="pf-stats"><div class="pf-stat"><div class="r">Trabalhadas no mês</div><div class="v">${fmtH(r.total)}</div></div>
       <div class="pf-stat"><div class="r">Saldo (semanas fechadas)</div><div class="v ${r.saldo < -0.5 ? 'pf-neg' : r.saldo > 0.5 ? 'pf-pos' : ''}">${fmtH(r.saldo, true)}</div></div></div>
     <div class="card"><h3 style="margin:0 0 6px">Semanas</h3>${r.semanas.map(s => `<div class="pf-item"><div class="q">Semana de ${z(s.s.getDate())}/${z(s.s.getMonth() + 1)}</div>${fmtH(s.t)} de ${fmtH(r.carga)}
-      ${s.saldo != null ? `<span class="${s.saldo < -0.5 ? 'pf-neg' : s.saldo > 0.5 ? 'pf-pos' : 'pf-zero'}">${fmtH(s.saldo, true)}</span>` : '<span class="pf-tag pf-cinza">em andamento</span>'}</div>`).join('')}</div>
+      ${s.saldo != null ? `<span class="${s.saldo < -0.5 ? 'pf-neg' : s.saldo > 0.5 ? 'pf-pos' : 'pf-zero'}">${fmtH(s.saldo, true)}</span>` : (s.conta ? '<span class="pf-tag pf-cinza">em andamento</span>' : '<span class="pf-tag pf-cinza">antes do início do controle</span>')}</div>`).join('')}</div>
     ${dias || '<div class="card"><div class="vazio">Nenhuma marcação neste mês.</div></div>'}`;
 }
 function htmlAjustes(){
