@@ -215,7 +215,11 @@ window.pfMontarAba = function(abas){
     b.dataset.culto = chave;
     (abas || $('abasTopo')).appendChild(b);
   };
-  if(PF.admin) por('pontoAdm', 'Ponto adm', 'Ponto dos funcionários: administração', 'adm');
+  if(PF.admin){
+    por('pontoAdm', 'Ponto adm', 'Ponto dos funcionários: administração', 'adm');
+    try{ if(document.querySelector('#abasTopo .grupo-titulo')) agruparMenuLateral(); }catch(e){}
+    try{ montarNavCelular(); }catch(e){}
+  }
   conferirFunc().then(id => {
     if(!id) return;
     por('pontoFunc', 'Ponto', 'Meu ponto', 'eu');
@@ -623,4 +627,13 @@ function editarFunc(f){
 
 /* relógio da tela do funcionário */
 setInterval(() => { const r = $('pfRelogio'); if(r) r.textContent = hhmm(new Date().toISOString()); }, 10e3);
+})();
+
+// Se as abas já foram montadas antes deste arquivo carregar, põe as abas do Ponto agora
+(function(){
+  try{
+    if(typeof perfil !== 'undefined' && perfil && document.querySelector('#abasTopo button') && !document.querySelector('#abasTopo button[data-culto="pontoFunc"],#abasTopo button[data-culto="pontoAdm"]')){
+      window.pfMontarAba(document.getElementById('abasTopo'));
+    }
+  }catch(e){}
 })();
