@@ -1,8 +1,8 @@
 /* =====================================================================
    PONTO DOS FUNCIONÁRIOS (controle interno) — dentro do app da igreja
-   - Funcionário (login ligado ao cadastro pelo e-mail): ao abrir o app
-     perto da igreja, a entrada bate sozinha; botão para bater; horas da
-     semana; pedido de ajuste; automação do iPhone (chegar/sair).
+   - Funcionário (login ligado ao cadastro pelo e-mail): abrir o app NÃO
+     bate nada (é para bater no botão ou conferir as horas); bater sozinho
+     só pela automação do iPhone (chegar/sair); horas; pedido de ajuste.
    - Quem tem "Ponto funcionários" marcado em Pessoas: quem está agora,
      horas do mês, ficha com as marcações, ajustes, cadastro e local.
    Usa do app: api, escapar, toast, marcarAba, mostrarPagina, perfil,
@@ -15,7 +15,7 @@ const PF = {
   admin: false, funcId: undefined, eu: null, vista: 'eu',
   aba: 'agora', mes: null, ficha: null,
   config: null, funcs: [], marcs: [], pedidos: [], minhas: [], meusPedidos: [],
-  ultimoAuto: 0, local: null, timer: null
+  local: undefined, timer: null
 };
 window.PF_ESTADO = PF;
 
@@ -189,25 +189,8 @@ window.pfMontarAba = function(abas){
     if(a && b) a.parentNode.insertBefore(b, a);
     try{ agruparMenuLateral(); }catch(e){}
     try{ montarNavCelular(); }catch(e){}
-    baterAoAbrir();
   });
 };
-
-/* abriu o app (ou voltou para ele) perto da igreja: bate a entrada sozinho */
-async function baterAoAbrir(){
-  if(!PF.funcId || Date.now() - PF.ultimoAuto < 5 * 60e3) return;
-  PF.ultimoAuto = Date.now();
-  const loc = await pegarLocal();
-  if(!loc) return;
-  try{
-    const r = await rpc('pf_bater', { p_lat: loc.lat, p_lng: loc.lng, p_precisao: loc.prec, p_modo: 'auto' });
-    if(r && r.ok){
-      toast(`Ponto: entrada registrada às ${hhmm(r.ts)}.`, 'ok');
-      if(cultoAtual === 'pontoFunc' || cultoAtual === 'pontoAdm') carregar();
-    }
-  }catch(e){}
-}
-document.addEventListener('visibilitychange', () => { if(document.visibilityState === 'visible' && PF.funcId) baterAoAbrir(); });
 
 async function abrirPontoFunc(vista){
   estilo();
@@ -280,14 +263,14 @@ function htmlMeuPonto(){
   const carga = (+PF.eu.horas_semana || 0) * 60;
   const deHoje = PF.minhas.filter(m => new Date(m.ts) >= h0);
   let info = 'Procurando sua localização...';
-  if(PF.local === null) info = 'Sem localização: ative a localização do navegador para o ponto bater sozinho ao chegar.';
+  if(PF.local === null) info = 'Sem localização: ative a localização do navegador para o app saber se você está na igreja.';
   const pend = PF.meusPedidos.filter(p => p.status === 'pendente').length;
   return `<div class="pf-grade2"><div>
     <div class="pf-bater">
       <div class="st">${s.trabalhando ? `Trabalhando desde ${hhmm(s.desde)}` : 'Fora do expediente'}</div>
       <div class="hora" id="pfRelogio">${hhmm(new Date().toISOString())}</div>
       <button class="grande ${s.trabalhando ? 'sair' : ''}" data-a="bater">${s.trabalhando ? 'Bater saída' : 'Bater entrada'}</button>
-      <div class="info" id="pfInfo">${esc(PF.local ? 'Localização encontrada. A entrada bate sozinha quando você abre o app na igreja.' : info)}</div>
+      <div class="info" id="pfInfo">${esc(PF.local ? 'Localização encontrada.' : info)}</div>
     </div>
     <div class="pf-stats">
       <div class="pf-stat"><div class="r">Hoje</div><div class="v">${fmtH(minHoje)}</div></div>
@@ -360,7 +343,7 @@ function htmlAdmin(){
   else if(PF.aba === 'ajustes') corpo = htmlAjustes();
   else if(PF.aba === 'funcs') corpo = htmlFuncs();
   else corpo = htmlLocal();
-  const aviso = !PF.config || PF.config.lat == null ? `<div class="aviso" style="margin-bottom:12px">Falta marcar o local da igreja. Sem ele o ponto não bate sozinho. Abra <b>Local da igreja</b> estando dentro da igreja.</div>` : '';
+  const aviso = !PF.config || PF.config.lat == null ? `<div class="aviso" style="margin-bottom:12px">Falta marcar o local da igreja. Sem ele, o app não sabe se quem bateu pelo botão estava na igreja. Abra <b>Local da igreja</b> estando dentro da igreja.</div>` : '';
   return `<div>${aviso}
     <div class="pf-abas">${abas.map(([k, r, n]) => `<button data-aba="${k}" class="${!PF.ficha && PF.aba === k ? 'on' : ''}">${r}${n ? `<span class="pf-num">${n}</span>` : ''}</button>`).join('')}</div>
     ${corpo}</div>`;
@@ -457,7 +440,7 @@ function htmlLocal(){
   const c = PF.config || {};
   const tem = c.lat != null;
   return `<div class="card"><h3 style="margin:0 0 6px">Local da igreja</h3>
-    <p class="pf-muted" style="margin:0 0 10px">O ponto só bate sozinho dentro deste círculo. Fora dele, o botão ainda funciona, mas a marcação fica marcada como "fora da igreja".</p>
+    <p class="pf-muted" style="margin:0 0 10px">Quem bate pelo botão fora deste círculo recebe um aviso, e a marcação fica como "fora da igreja". A chegada e a saída automáticas usam o local escolhido no próprio iPhone.</p>
     ${tem ? `<p style="margin:0 0 6px">Marcado em <a href="https://www.google.com/maps?q=${c.lat},${c.lng}" target="_blank" rel="noopener">ver no mapa</a> · raio de <b>${c.raio_m} m</b></p>` : '<p><b>Ainda não marcado.</b></p>'}
     <div class="pf-acoes"><button class="btn primary" data-a="marcarLocal">Usar minha localização agora (estou na igreja)</button><button class="btn" data-a="raio">Mudar o raio</button></div></div>`;
 }
