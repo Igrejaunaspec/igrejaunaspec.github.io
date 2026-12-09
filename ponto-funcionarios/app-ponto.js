@@ -14,7 +14,7 @@
 const PF = {
   admin: false, funcId: undefined, eu: null, vista: 'eu',
   aba: 'agora', mes: null, ficha: null,
-  config: null, funcs: [], marcs: [], pedidos: [], minhas: [], meusPedidos: [],
+  config: null, funcs: [], marcs: [], pedidos: [], minhas: [], meusPedidos: [], feriados: {}, feriadosOk: false,
   local: undefined, timer: null
 };
 window.PF_ESTADO = PF;
@@ -26,6 +26,7 @@ const hhmm = iso => { const d = new Date(iso); return `${z(d.getHours())}:${z(d.
 const chaveDia = d => `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}`;
 const MESES = ['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
 const SEMANA = ['Domingo','Segunda','Terça','Quarta','Quinta','Sexta','Sábado'];
+const DIA_CURTO = ['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
 const ORIGEM = { auto:'ao abrir o app', botao:'pelo botão', atalho:'automação do iPhone', admin:'lançada pela administração', ajuste:'ajuste aprovado' };
 async function rpc(nome, body){ return api('rpc/' + nome, { method:'POST', body: body || {} }); }
 function fmtH(min, sinal){
@@ -37,6 +38,28 @@ function fmtH(min, sinal){
   return (neg ? '−' : '+') + t;
 }
 function fmtDist(m){ return m == null ? '' : (m < 1000 ? `${m} m` : `${(m / 1000).toFixed(1).replace('.', ',')} km`); }
+const diasDe = f => (f && Array.isArray(f.dias_semana) && f.dias_semana.length) ? f.dias_semana.map(Number) : [1, 2, 3, 4, 5];
+const feriadoDe = d => PF.feriados[chaveDia(d)] || null;
+/* feriados da semana que caem em dia de trabalho do funcionário */
+function feriadosNaSemana(f, ini){
+  const dias = diasDe(f), out = [];
+  for(let i = 0; i < 7; i++){ const d = new Date(ini.getFullYear(), ini.getMonth(), ini.getDate() + i); const n = feriadoDe(d); if(n && dias.includes(d.getDay())) out.push({ d, n }); }
+  return out;
+}
+/* carga da semana em minutos: horas por semana menos um dia de trabalho por feriado */
+function cargaSemana(f, ini){
+  const carga = (+f.horas_semana || 0) * 60, dias = diasDe(f);
+  return Math.max(0, carga - feriadosNaSemana(f, ini).length * carga / dias.length);
+}
+/* minutos trabalhados em feriados no intervalo */
+function minutosFeriado(marcs, de, ate){
+  let t = 0;
+  for(let d = new Date(de); d < ate; d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1)){
+    if(feriadoDe(d)) t += minutosEntre(marcs, d, new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1));
+  }
+  return t;
+}
+const textoFeriados = fs => fs.length ? `<div class="pf-muted" style="margin-top:4px">Feriado: ${fs.map(x => `${esc(x.n)} (${DIA_CURTO[x.d.getDay()]} ${z(x.d.getDate())}/${z(x.d.getMonth() + 1)})`).join(', ')}</div>` : '';
 function inicioContagem(f){
   const c = new Date((f && f.criado_em) || Date.now());
   const s = inicioSemana(c);
@@ -240,6 +263,8 @@ async function carregar(){
       tarefas.push(api(`pf_marcacoes?select=*&ts=gte.${ini.toISOString()}&ts=lt.${new Date(Math.max(ate, Date.now() + 864e5)).toISOString()}&order=ts`).then(r => PF.marcs = r || []));
       tarefas.push(api('pf_pedidos?select=*&order=criado_em.desc&limit=100').then(r => PF.pedidos = r || []));
     }
+    if(!PF.feriadosOk){ PF.feriadosOk = true; try{ await rpc('pf_feriados_garantir'); }catch(e){} }
+    tarefas.push(api('pf_feriados?select=*&order=dia').then(r => { PF.feriados = {}; PF.listaFeriados = r || []; (r || []).forEach(x => PF.feriados[x.dia] = x.nome); }).catch(() => {}));
     await Promise.all(tarefas);
     desenhar();
   }catch(e){ el.innerHTML = `<div class="card"><div class="aviso erro">${esc(e.message)}</div></div>`; }
@@ -265,14 +290,15 @@ function htmlMeuPonto(){
   const minHoje = minutosEntre(PF.minhas, h0, new Date(h0.getTime() + 864e5));
   const semIni = inicioSemana(hoje);
   const minSem = minutosEntre(PF.minhas, semIni, new Date(semIni.getTime() + 7 * 864e5));
-  const carga = (+PF.eu.horas_semana || 0) * 60;
+  const carga = cargaSemana(PF.eu, semIni);
+  const ferHoje = feriadoDe(h0);
   const deHoje = PF.minhas.filter(m => new Date(m.ts) >= h0);
   let info = 'Procurando sua localização...';
   if(PF.local === null) info = 'Sem localização: ative a localização do navegador para o app saber se você está na igreja.';
   const pend = PF.meusPedidos.filter(p => p.status === 'pendente').length;
   return `<div class="pf-grade2"><div>
     <div class="pf-bater">
-      <div class="st">${s.trabalhando ? `Trabalhando desde ${hhmm(s.desde)}` : 'Fora do expediente'}</div>
+      <div class="st">${s.trabalhando ? `Trabalhando desde ${hhmm(s.desde)}` : 'Fora do expediente'}${ferHoje ? ` · hoje é feriado (${esc(ferHoje)})` : ''}</div>
       <div class="hora" id="pfRelogio">${hhmm(new Date().toISOString())}</div>
       <button class="grande ${s.trabalhando ? 'sair' : ''}" data-a="bater">${s.trabalhando ? 'Bater saída' : 'Bater entrada'}</button>
       <div class="info" id="pfInfo">${esc(PF.local ? 'Localização encontrada.' : info)}</div>
@@ -286,7 +312,7 @@ function htmlMeuPonto(){
       <div class="pf-acoes"><button class="btn" data-a="pedir">Esqueci de bater</button>${pend ? `<span class="pf-tag pf-am">${pend} pedido${pend > 1 ? 's' : ''} aguardando</span>` : ''}</div>
     </div>
   </div><div>
-    ${htmlSemanas(PF.minhas, carga, inicioContagem(PF.eu))}
+    ${htmlSemanas(PF.minhas, PF.eu, inicioContagem(PF.eu))}
     ${htmlIphone()}
   </div></div>`;
 }
@@ -296,7 +322,7 @@ function itemMarc(m, podeApagar){
     <div class="pf-muted">${esc(ORIGEM[m.origem] || m.origem)}${m.obs ? ' · ' + esc(m.obs) : ''}</div></div>${tag}
     ${podeApagar ? `<button class="btn small" data-a="apagar" data-id="${esc(m.id)}" title="Apagar marcação">Apagar</button>` : ''}</div>`;
 }
-function htmlSemanas(marcs, carga, desde){
+function htmlSemanas(marcs, f, desde){
   const hoje = new Date(); const s0 = inicioSemana(hoje);
   const linhas = [0, 1].map(k => {
     const ini = new Date(s0.getTime() - k * 7 * 864e5); const fim = new Date(ini.getTime() + 7 * 864e5);
@@ -304,13 +330,15 @@ function htmlSemanas(marcs, carga, desde){
     for(let d = new Date(ini); d < fim && d <= hoje; d.setDate(d.getDate() + 1)){
       const a = new Date(d); const b = new Date(a.getTime() + 864e5);
       const min = minutosEntre(marcs, a, b);
-      if(min > 0) dias.push(`<div class="pf-item"><div class="q">${SEMANA[a.getDay()]}, ${z(a.getDate())}/${z(a.getMonth() + 1)}</div><b>${fmtH(min)}</b></div>`);
+      if(min > 0) dias.push(`<div class="pf-item"><div class="q">${SEMANA[a.getDay()]}, ${z(a.getDate())}/${z(a.getMonth() + 1)}</div>${feriadoDe(a) ? '<span class="pf-tag pf-am">feriado trabalhado</span>' : ''}<b>${fmtH(min)}</b></div>`);
     }
     const tot = minutosEntre(marcs, ini, fim);
+    const carga = cargaSemana(f, ini);
     const saldo = k === 0 || ini < desde ? null : tot - carga;
     return `<div class="card"><div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline;flex-wrap:wrap">
       <h3 style="margin:0">${k === 0 ? 'Esta semana' : 'Semana passada'}</h3>
       <span>${fmtH(tot)} de ${fmtH(carga)}${ini < desde ? ' · <span class="pf-tag pf-cinza">antes do início do controle</span>' : ''}${saldo != null ? ` · <span class="${saldo < -0.5 ? 'pf-neg' : saldo > 0.5 ? 'pf-pos' : 'pf-zero'}">${fmtH(saldo, true)}</span>` : ''}</span></div>
+      ${textoFeriados(feriadosNaSemana(f, ini))}
       ${dias.join('') || '<p class="pf-muted" style="margin:6px 0 0">Sem horas registradas.</p>'}</div>`;
   });
   return linhas.join('');
@@ -339,13 +367,14 @@ function htmlIphone(){
 /* ---------- administração ---------- */
 function htmlAdmin(){
   const pend = PF.pedidos.filter(p => p.status === 'pendente').length;
-  const abas = [['agora', 'Agora'], ['mes', 'Mês'], ['ajustes', 'Ajustes', pend], ['funcs', 'Funcionários'], ['local', 'Local da igreja']];
+  const abas = [['agora', 'Agora'], ['mes', 'Mês'], ['ajustes', 'Ajustes', pend], ['funcs', 'Funcionários'], ['feriados', 'Feriados'], ['local', 'Local da igreja']];
   let corpo = '';
   if(PF.ficha) corpo = htmlFicha();
   else if(PF.aba === 'agora') corpo = htmlAgora();
   else if(PF.aba === 'mes') corpo = htmlMes();
   else if(PF.aba === 'ajustes') corpo = htmlAjustes();
   else if(PF.aba === 'funcs') corpo = htmlFuncs();
+  else if(PF.aba === 'feriados') corpo = htmlFeriados();
   else corpo = htmlLocal();
   const aviso = !PF.config || PF.config.lat == null ? `<div class="aviso" style="margin-bottom:12px">Falta marcar o local da igreja. Sem ele, o app não sabe se quem bateu pelo botão estava na igreja. Abra <b>Local da igreja</b> estando dentro da igreja.</div>` : '';
   return `<div>${aviso}
@@ -383,12 +412,13 @@ function resumoMes(f){
   let saldo = 0; const agora = new Date(); const desde = inicioContagem(f);
   const semanas = semanasDoMes(PF.mes).map(s => {
     const e = new Date(s.getTime() + 7 * 864e5); const t = minutosEntre(ms, s, e);
-    const fechada = e <= agora, conta = s >= desde;
-    if(fechada && conta && s >= PF.mes) saldo += t - carga;
-    return { s, t, fechada, conta, saldo: fechada && conta ? t - carga : null };
+    const fechada = e <= agora, conta = s >= desde, cs = cargaSemana(f, s);
+    if(fechada && conta && s >= PF.mes) saldo += t - cs;
+    return { s, t, fechada, conta, carga: cs, fer: feriadosNaSemana(f, s), saldo: fechada && conta ? t - cs : null };
   });
   const foras = ms.filter(m => m.fora && new Date(m.ts) >= ini && new Date(m.ts) < fim).length;
-  return { total, saldo, semanas, carga, foras };
+  const emFeriado = minutosFeriado(ms, ini, fim);
+  return { total, saldo, semanas, carga, foras, emFeriado };
 }
 function htmlMes(){
   const fs = ativos();
@@ -397,9 +427,9 @@ function htmlMes(){
   if(!fs.length) return nav + `<div class="card"><div class="vazio">Nenhum funcionário cadastrado.</div></div>`;
   return nav + `<div class="card">${fs.map(f => {
     const r = resumoMes(f);
-    return `<div class="pf-item clica" data-ficha="${esc(f.id)}"><div class="q"><b>${esc(f.nome)}</b><div class="pf-muted">${fmtH(r.total)} trabalhadas · carga ${fmtH(r.carga)} por semana${r.foras ? ` · ${r.foras} marcação${r.foras > 1 ? 'ões' : ''} fora da igreja` : ''}</div></div>
+    return `<div class="pf-item clica" data-ficha="${esc(f.id)}"><div class="q"><b>${esc(f.nome)}</b><div class="pf-muted">${fmtH(r.total)} trabalhadas · carga ${fmtH(r.carga)} por semana${r.foras ? ` · ${r.foras} marcação${r.foras > 1 ? 'ões' : ''} fora da igreja` : ''}${r.emFeriado > 0.5 ? ` · <span class="pf-tag pf-am">${fmtH(r.emFeriado)} em feriado</span>` : ''}</div></div>
       <span class="${r.saldo < -0.5 ? 'pf-neg' : r.saldo > 0.5 ? 'pf-pos' : 'pf-zero'}">${fmtH(r.saldo, true)}</span></div>`;
-  }).join('')}<p class="pf-muted" style="margin:10px 0 0">O saldo soma só as semanas já fechadas que começam neste mês (segunda a domingo). A semana em que a pessoa foi cadastrada não conta: o saldo começa na segunda-feira seguinte. Feriados ainda não entram na conta.</p></div>`;
+  }).join('')}<p class="pf-muted" style="margin:10px 0 0">O saldo soma só as semanas já fechadas que começam neste mês (segunda a domingo). A semana em que a pessoa foi cadastrada não conta: o saldo começa na segunda-feira seguinte. Feriado num dia de trabalho da pessoa tira um dia da carga da semana. Horas feitas em feriado aparecem destacadas, para decidir entre folga ou pagamento em dobro.</p></div>`;
 }
 function htmlFicha(){
   const f = PF.funcs.find(x => x.id === PF.ficha); if(!f){ PF.ficha = null; return ''; }
@@ -410,14 +440,15 @@ function htmlFicha(){
   const dias = Object.keys(porDia).sort().reverse().map(k => {
     const [y, mo, d] = k.split('-').map(Number); const a = new Date(y, mo - 1, d);
     const min = minutosEntre(marcsDe(f.id), a, new Date(a.getTime() + 864e5));
-    return `<div class="card"><div style="display:flex;justify-content:space-between"><h3 style="margin:0">${SEMANA[a.getDay()]}, ${z(d)}/${z(mo)}</h3><b>${fmtH(min)}</b></div>${porDia[k].map(m => itemMarc(m, true)).join('')}</div>`;
+    return `<div class="card"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><h3 style="margin:0">${SEMANA[a.getDay()]}, ${z(d)}/${z(mo)}${feriadoDe(a) ? ` <span class="pf-tag pf-am">feriado: ${esc(feriadoDe(a))}</span>` : ''}</h3><b>${fmtH(min)}</b></div>${porDia[k].map(m => itemMarc(m, true)).join('')}</div>`;
   }).join('');
   return `<div class="pf-acoes" style="margin:0 0 12px"><button class="btn" data-a="voltar">‹ Voltar</button><button class="btn primary" data-a="novaMarc">+ Marcação</button>
       <button class="btn icon" data-a="mes" data-d="-1" title="Mês anterior">‹</button><b style="align-self:center">${MESES[PF.mes.getMonth()]} de ${PF.mes.getFullYear()}</b><button class="btn icon" data-a="mes" data-d="1" title="Próximo mês">›</button></div>
     <h3 style="margin:0 0 10px;font-size:22px">${esc(f.nome)}</h3>
     <div class="pf-stats"><div class="pf-stat"><div class="r">Trabalhadas no mês</div><div class="v">${fmtH(r.total)}</div></div>
-      <div class="pf-stat"><div class="r">Saldo (semanas fechadas)</div><div class="v ${r.saldo < -0.5 ? 'pf-neg' : r.saldo > 0.5 ? 'pf-pos' : ''}">${fmtH(r.saldo, true)}</div></div></div>
-    <div class="card"><h3 style="margin:0 0 6px">Semanas</h3>${r.semanas.map(s => `<div class="pf-item"><div class="q">Semana de ${z(s.s.getDate())}/${z(s.s.getMonth() + 1)}</div>${fmtH(s.t)} de ${fmtH(r.carga)}
+      <div class="pf-stat"><div class="r">Saldo (semanas fechadas)</div><div class="v ${r.saldo < -0.5 ? 'pf-neg' : r.saldo > 0.5 ? 'pf-pos' : ''}">${fmtH(r.saldo, true)}</div></div>
+      ${r.emFeriado > 0.5 ? `<div class="pf-stat"><div class="r">Trabalhadas em feriado</div><div class="v">${fmtH(r.emFeriado)}</div><div class="r">folga ou pagamento em dobro</div></div>` : ''}</div>
+    <div class="card"><h3 style="margin:0 0 6px">Semanas</h3>${r.semanas.map(s => `<div class="pf-item"><div class="q">Semana de ${z(s.s.getDate())}/${z(s.s.getMonth() + 1)}${textoFeriados(s.fer)}</div>${fmtH(s.t)} de ${fmtH(s.carga)}
       ${s.saldo != null ? `<span class="${s.saldo < -0.5 ? 'pf-neg' : s.saldo > 0.5 ? 'pf-pos' : 'pf-zero'}">${fmtH(s.saldo, true)}</span>` : (s.conta ? '<span class="pf-tag pf-cinza">em andamento</span>' : '<span class="pf-tag pf-cinza">antes do início do controle</span>')}</div>`).join('')}</div>
     ${dias || '<div class="card"><div class="vazio">Nenhuma marcação neste mês.</div></div>'}`;
 }
@@ -435,10 +466,19 @@ function htmlAjustes(){
 function htmlFuncs(){
   return `<div class="pf-acoes" style="margin:0 0 12px"><button class="btn primary" data-a="novoFunc">+ Cadastrar funcionário</button></div>
     <div class="card">${PF.funcs.length ? PF.funcs.map(f => `<div class="pf-item clica" data-editar="${esc(f.id)}"><div class="q"><b>${esc(f.nome)}</b>
-      <div class="pf-muted">${esc(f.email || 'sem e-mail')} · ${+f.horas_semana}h por semana${f.cargo ? ' · ' + esc(f.cargo) : ''}</div></div>
+      <div class="pf-muted">${esc(f.email || 'sem e-mail')} · ${+f.horas_semana}h por semana · ${diasDe(f).slice().sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7)).map(d => DIA_CURTO[d]).join(', ')}${f.cargo ? ' · ' + esc(f.cargo) : ''}</div></div>
       ${!f.ativo ? '<span class="pf-tag pf-cinza">inativo</span>' : f.user_id ? '<span class="pf-tag pf-ok">login ligado</span>' : '<span class="pf-tag pf-am">ainda não entrou no app</span>'}</div>`).join('')
       : '<div class="vazio">Nenhum funcionário cadastrado.</div>'}
     <p class="pf-muted" style="margin:10px 0 0">O funcionário entra no app com o mesmo e-mail cadastrado aqui. Na primeira vez, o login se liga sozinho ao cadastro.</p></div>`;
+}
+function htmlFeriados(){
+  const hoje = chaveDia(new Date());
+  const lista = (PF.listaFeriados || []).filter(x => x.dia >= hoje.slice(0, 4) + '-01-01');
+  return `<div class="pf-acoes" style="margin:0 0 12px"><button class="btn primary" data-a="novoFeriado">+ Feriado</button></div>
+    <div class="card"><p class="pf-muted" style="margin:0 0 8px">Os nacionais e o de São Paulo (9 de julho) entram sozinhos, deste ano e do próximo. Inclua aqui os feriados de Engenheiro Coelho e os dias em que a igreja der folga.</p>
+    ${lista.length ? lista.map(x => { const [y, m, d] = x.dia.split('-').map(Number); const dt = new Date(y, m - 1, d);
+      return `<div class="pf-item"><div class="q"><b>${z(d)}/${z(m)}/${y}</b> · ${DIA_CURTO[dt.getDay()]}<div class="pf-muted">${esc(x.nome)}</div></div>${x.dia < hoje ? '<span class="pf-tag pf-cinza">passou</span>' : ''}<button class="btn small" data-a="apagarFeriado" data-dia="${esc(x.dia)}">Tirar</button></div>`; }).join('')
+      : '<div class="vazio">Nenhum feriado cadastrado.</div>'}</div>`;
 }
 function htmlLocal(){
   const c = PF.config || {};
@@ -471,6 +511,16 @@ async function acao(a, b){
     if(a === 'mes'){ PF.mes = new Date(PF.mes.getFullYear(), PF.mes.getMonth() + (+b.dataset.d), 1); return carregar(); }
     if(a === 'novoFunc') return editarFunc(null);
     if(a === 'novaMarc') return novaMarcacao();
+    if(a === 'novoFeriado'){
+      return formulario('Novo feriado', `<div class="field"><label>Dia</label><input type="date" name="dia" required></div>
+        <div class="field"><label>Nome</label><input type="text" name="nome" required placeholder="Aniversário de Engenheiro Coelho"></div>`,
+        async fd => { await api('pf_feriados', { method: 'POST', body: { dia: fd.get('dia'), nome: fd.get('nome').trim() }, prefer: 'resolution=merge-duplicates,return=minimal' }); toast('Feriado incluído.', 'ok'); await carregar(); });
+    }
+    if(a === 'apagarFeriado'){
+      if(!await perguntar('Tirar feriado?', 'Esse dia volta a contar como dia normal de trabalho.', 'Tirar')) return;
+      await api(`pf_feriados?dia=eq.${encodeURIComponent(b.dataset.dia)}`, { method: 'DELETE', prefer: 'return=minimal' });
+      toast('Feriado tirado.', 'ok'); return carregar();
+    }
     if(a === 'apagar'){
       if(!await perguntar('Apagar marcação?', 'Ela some da conta de horas. Não dá para desfazer.', 'Apagar')) return;
       await api(`pf_marcacoes?id=eq.${encodeURIComponent(b.dataset.id)}`, { method: 'DELETE', prefer: 'return=minimal' });
@@ -541,9 +591,13 @@ function editarFunc(f){
     <div class="field"><label>E-mail do login no app</label><input type="email" name="email" required value="${esc(f.email || '')}" placeholder="nome@adventistas.org"></div>
     <div class="field"><label>Cargo</label><input type="text" name="cargo" value="${esc(f.cargo || '')}" placeholder="Secretaria"></div>
     <div class="field"><label>Horas por semana</label><input type="number" name="horas" min="1" max="60" step="0.5" required value="${+f.horas_semana}"></div>
+    <div class="field"><label>Dias de trabalho</label><div style="display:flex;gap:10px;flex-wrap:wrap">${[1, 2, 3, 4, 5, 6, 0].map(d => `<label class="chk"><input type="checkbox" name="dia${d}" ${diasDe(f).includes(d) ? 'checked' : ''}> ${DIA_CURTO[d]}</label>`).join('')}</div>
+      <div class="pf-muted" style="margin-top:4px">Serve para o feriado descontar da carga só quando cai num dia de trabalho da pessoa.</div></div>
     ${novo ? '' : `<label class="chk"><input type="checkbox" name="ativo" ${f.ativo ? 'checked' : ''}> Ativo</label>`}`,
     async fd => {
-      const corpo = { nome: fd.get('nome').trim(), email: fd.get('email').trim().toLowerCase(), cargo: (fd.get('cargo') || '').trim() || null, horas_semana: +fd.get('horas') };
+      const dias = [0, 1, 2, 3, 4, 5, 6].filter(d => fd.get('dia' + d));
+      if(!dias.length){ toast('Marque pelo menos um dia de trabalho.', 'err'); return false; }
+      const corpo = { nome: fd.get('nome').trim(), email: fd.get('email').trim().toLowerCase(), cargo: (fd.get('cargo') || '').trim() || null, horas_semana: +fd.get('horas'), dias_semana: dias };
       if(novo) await api('pf_funcionarios', { method: 'POST', body: corpo, prefer: 'return=minimal' });
       else {
         corpo.ativo = !!fd.get('ativo');
