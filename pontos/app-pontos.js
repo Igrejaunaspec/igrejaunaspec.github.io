@@ -843,7 +843,7 @@ function htmlCalendario(a, f, admin, nav){
     const ab = ((f.abonos || {})[k] || []).reduce((s, x) => s + +x.minutos, 0);
     let cls = '', h = '';
     if(d > hoje){ cls = meta ? 'dever' : ''; h = meta ? '' : ''; }
-    else if(ab > 0 && !(c.mot.length && !f.revisados.has(k))){ cls = 'abono'; const pres = ((f.abonos || {})[k] || []).every(x => x.tipo === 'beneficio_domingo'); h = pres ? 'presente' : (c.mins ? fmtH(c.mins) + '+ab' : 'abono'); }
+    else if(ab > 0 && !(c.mot.length && !f.revisados.has(k))){ cls = 'abono'; const pres = ((f.abonos || {})[k] || []).every(x => /^beneficio_/.test(x.tipo)); h = pres ? 'presente' : (c.mins ? fmtH(c.mins) + '+ab' : 'abono'); }
     else if(c.mot.length && !f.revisados.has(k)){ cls = 'inc'; h = c.mins ? fmtH(c.mins) : '?'; }
     else if(pausa && !regs.length){ cls = 'fer'; h = 'folga'; }
     else if(meta > 0 && c.mins === 0 && !c.aberto){ if(temDiasFixos(a)){ cls = passado ? 'falta' : 'dever'; h = passado ? '0h' : ''; } }
@@ -887,7 +887,7 @@ function htmlDia(a, f, porDia, modo){
     <div style="font-weight:700;font-size:15px;margin:6px 0 10px">${resumo}</div>
     ${problema ? `<div class="pt-faixa am" style="margin:0 0 10px">Para revisar: ${esc(c.mot.join(', '))}. As batidas riscadas não entram na conta.</div>` : ''}
     ${linhas || '<div class="pt-muted" style="margin-bottom:8px">Nenhuma batida neste dia.</div>'}
-    ${abonos.map(x => `<div class="pt-faixa ab" style="margin:0 0 6px">${x.tipo === 'beneficio_domingo' ? `${fmtH(+x.minutos)} de presente · a igreja não abre no domingo e dá essas horas aos alunos da limpeza com 30h` : `Abono de ${fmtH(+x.minutos)} · ${esc(x.motivo)}${x.autorizado_nome ? ' · autorizado por ' + esc(x.autorizado_nome) : ''}`}
+    ${abonos.map(x => `<div class="pt-faixa ab" style="margin:0 0 6px">${x.tipo === 'beneficio_domingo' ? `${fmtH(+x.minutos)} de presente · a igreja não abre no domingo e dá essas horas aos alunos da limpeza com 30h` : x.tipo === 'beneficio_segunda' ? `${fmtH(+x.minutos)} de presente · a segunda-feira é dada de presente${x.autorizado_nome ? ' por ' + esc(x.autorizado_nome) : ''}` : `Abono de ${fmtH(+x.minutos)} · ${esc(x.motivo)}${x.autorizado_nome ? ' · autorizado por ' + esc(x.autorizado_nome) : ''}`}
       ${admin ? `<button class="btn small" style="margin-left:auto" onclick="ptTirarAbono(${x.id})">Tirar abono</button>` : ''}</div>`).join('')}
     ${efeito === null ? '' : `<div style="display:flex;justify-content:space-between;padding-top:8px;border-top:1px solid var(--border-soft);font-size:14px"><span>Efeito no banco de horas</span><b class="${corSaldo(efeito)}">${fmtH(efeito, true)}</b></div>`}
     <div class="pt-acoes">
