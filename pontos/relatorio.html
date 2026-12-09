@@ -91,12 +91,16 @@ function metaDia(a, d){
   if(pausa(a, d)) return 0;
   const hs = +a.horas_semana;
   if(a.por_demanda || !a.dias_semana || !a.dias_semana.length) return hs * 60 / 7;
+  // Limpeza com 30h: o domingo vale 10h (coberto pelo presente) e os dias da semana valem o resto (4h); falta = dia inteiro
+  const presente = a.setor === 'conservacao' && hs === 30 && chave(d) >= '2026-09-01';
+  if(presente && d.getDay() === 0) return 600;
+  const hsDias = presente ? hs - 10 : hs;
   let dias = a.dias_semana;
   if(a.dias_semana_b && a.dias_semana_b.length && a.semana_a_ref){
     const p = a.semana_a_ref.split('-'); const ref = segunda(new Date(+p[0], +p[1] - 1, +p[2]));
     if(Math.abs(Math.round((segunda(d) - ref) / (7 * 864e5))) % 2 === 1) dias = a.dias_semana_b;
   }
-  return dias.includes(DIAS[d.getDay()]) ? hs * 60 / dias.length : 0;
+  return dias.includes(DIAS[d.getDay()]) ? hsDias * 60 / dias.length : 0;
 }
 function porDia(regs){
   const par = {}, dias = {};
@@ -149,16 +153,17 @@ function calcular(){
   const abonos = {}; (D.abonos || []).forEach(x => { const k = x.aluno_id + '|' + x.dia; (abonos[k] = abonos[k] || []).push(x); });
   ST.meses_lista = []; for(let i = 0; i < ST.meses; i++){ const d = new Date(ini.getFullYear(), ini.getMonth() + i, 1); ST.meses_lista.push({ k: `${d.getFullYear()}-${z(d.getMonth() + 1)}`, nome: MESES[d.getMonth()] }); }
   ST.linhas = (D.alunos || []).map(a => {
-    const pd = porDia(porAluno[a.id] || []); const mes = {}; let devia = 0, trab = 0, rv = 0, abT = 0; const dias = [];
+    const pd = porDia(porAluno[a.id] || []); const mes = {}; let devia = 0, trab = 0, rv = 0, abT = 0, falt = 0; const dias = [];
     for(let d = new Date(ini); d < fim; d = soma(d, 1)){
       const k = chave(d); const regs = pd[k] || []; const c = calc(regs, d < h); const meta = metaDia(a, d); const p = pausa(a, d);
       const abl = abonos[a.id + '|' + k] || []; const ab = abl.reduce((s2, x) => s2 + +x.minutos, 0);
       devia += meta; trab += c.mins; abT += ab; mes[k.slice(0, 7)] = (mes[k.slice(0, 7)] || 0) + c.mins;
       const prob = c.mot.length && !rev.has(a.id + '|' + k);
       if(prob) rv++;
+      if(meta > 0 && d < h && !c.mins && !ab && !p) falt++;
       if(regs.length || ab || (meta > 0 && d < h) || (p && regs.length)) dias.push({ k, d, regs, c, meta, prob, pausa: p, ab, abl });
     }
-    return { a, mes, devia, trab, ab: abT, rv, dias, banco: banco[a.id] ? +banco[a.id].saldo_min : null };
+    return { a, mes, devia, trab, ab: abT, rv, falt, dias, banco: banco[a.id] ? +banco[a.id].saldo_min : null };
   });
 }
 
@@ -203,7 +208,7 @@ function desenhar(){
         <input type="text" id="fBusca" placeholder="Buscar aluno" value="${esc(ST.busca)}" style="flex:1 1 220px;width:auto">
         <label style="display:flex;align-items:center;gap:6px;font-size:14px;color:var(--muted)"><input type="checkbox" id="fInativos" ${ST.inativos ? 'checked' : ''} style="width:20px;min-height:0"> Mostrar inativos</label></div>
       <div class="tab"><table><thead><tr><th>Aluno</th><th class="so-pc">Setor</th><th class="so-pc">Escala</th>
-        ${ST.meses_lista.map(m => `<th class="n so-pc">${m.nome}</th>`).join('')}<th class="n">Total</th><th class="n so-pc">Devia</th><th class="n">Banco hoje</th></tr></thead>
+        ${ST.meses_lista.map(m => `<th class="n so-pc">${m.nome}</th>`).join('')}<th class="n">Total</th><th class="n so-pc">Devia</th><th class="n">Faltas</th><th class="n">Banco hoje</th></tr></thead>
         <tbody id="tCorpo">${linhasTabela(visiveis)}</tbody></table></div></div>`;
     const b = document.getElementById('fBusca');
     b.oninput = () => { ST.busca = b.value; document.getElementById('tCorpo').innerHTML = linhasTabela(visiveis); };
@@ -217,12 +222,12 @@ function desenhar(){
 function linhasTabela(lista){
   const t = ST.busca.trim().toLowerCase();
   const l2 = lista.filter(l => !t || l.a.nome.toLowerCase().includes(t));
-  if(!l2.length) return `<tr><td colspan="${6 + ST.meses_lista.length}" class="muted" style="text-align:center;padding:30px">Nenhum aluno encontrado.</td></tr>`;
+  if(!l2.length) return `<tr><td colspan="${7 + ST.meses_lista.length}" class="muted" style="text-align:center;padding:30px">Nenhum aluno encontrado.</td></tr>`;
   return l2.map(l => `<tr class="l" onclick="window.__verAluno('${esc(l.a.id)}')">
     <td><b>${esc(l.a.nome)}</b>${!l.a.ativo ? '<span class="tag in">inativo</span>' : ''}${l.rv ? `<span class="tag am">${l.rv} p/ revisar</span>` : ''}</td>
     <td class="so-pc">${esc(nomeSetor(l.a.setor))}</td><td class="so-pc muted">${esc(escala(l.a))}</td>
     ${ST.meses_lista.map(m => `<td class="n so-pc">${fmtH(l.mes[m.k] || 0)}</td>`).join('')}
-    <td class="n"><b>${fmtH(l.trab)}</b></td><td class="n so-pc">${fmtH(l.devia)}</td>
+    <td class="n"><b>${fmtH(l.trab)}</b></td><td class="n so-pc">${fmtH(l.devia)}</td><td class="n">${l.falt ? `<span class="neg">${l.falt}</span>` : '0'}</td>
     <td class="n">${l.banco === null ? '<span class="muted">—</span>' : `<span class="${cor(l.banco)}">${fmtH(l.banco, true)}</span>`}</td></tr>`).join('');
 }
 window.__verAluno = id => { ST.aluno = id; desenhar(); window.scrollTo(0, 0); };
@@ -235,6 +240,7 @@ function htmlAluno(l){
     <div class="stats">
       <div class="stat e"><div class="r">Trabalhou no período</div><div class="v">${fmtH(l.trab)}</div><div class="r">devia ${fmtH(l.devia)}</div></div>
       ${l.ab ? `<div class="stat" style="background:#f1eafd;border-color:#d6c6f5"><div class="r" style="color:#5b21b6">Abonos no período</div><div class="v" style="color:#5b21b6">${fmtH(l.ab)}</div><div class="r">horas perdoadas</div></div>` : ''}
+      <div class="stat"><div class="r">Faltas no período</div><div class="v ${l.falt ? 'neg' : 'zero'}">${l.falt}</div><div class="r">${l.falt === 1 ? 'dia' : 'dias'} sem ir</div></div>
       <div class="stat"><div class="r">Saldo do período</div><div class="v ${cor(saldoP)}">${fmtH(saldoP, true)}</div></div>
       <div class="stat"><div class="r">Banco de horas hoje</div><div class="v ${l.banco === null ? 'zero' : cor(l.banco)}">${l.banco === null ? '—' : fmtH(l.banco, true)}</div><div class="r">desde o início do banco</div></div>
       ${ST.meses_lista.map(m => `<div class="stat"><div class="r" style="text-transform:capitalize">${m.nome}</div><div class="v" style="color:var(--accent)">${fmtH(l.mes[m.k] || 0)}</div></div>`).join('')}
@@ -254,7 +260,7 @@ function baixarExcel(){
     const lista = ST.linhas.filter(l => (ST.inativos || l.a.ativo) && (!ST.setor || l.a.setor === ST.setor) && (!ST.aluno || l.a.id === ST.aluno));
     const resumo = lista.map(l => { const o = { 'Nome': l.a.nome, 'Setor': nomeSetor(l.a.setor), 'Escala': escala(l.a), 'Situação': l.a.ativo ? 'Ativo' : 'Inativo' };
       ST.meses_lista.forEach(m => o[`${m.nome} (h)`] = Math.round((l.mes[m.k] || 0) / 60 * 100) / 100);
-      o['Total (h)'] = Math.round(l.trab / 60 * 100) / 100; o['Abonos (h)'] = Math.round(l.ab / 60 * 100) / 100; o['Devia (h)'] = Math.round(l.devia / 60 * 100) / 100;
+      o['Total (h)'] = Math.round(l.trab / 60 * 100) / 100; o['Abonos (h)'] = Math.round(l.ab / 60 * 100) / 100; o['Devia (h)'] = Math.round(l.devia / 60 * 100) / 100; o['Faltas (dias)'] = l.falt;
       o['Saldo do período (h)'] = Math.round((l.trab + l.ab - l.devia) / 60 * 100) / 100; o['Banco de horas hoje (h)'] = l.banco === null ? '' : Math.round(l.banco / 60 * 100) / 100; o['Dias para revisar'] = l.rv; return o; });
     const dias = []; lista.forEach(l => l.dias.forEach(x => dias.push({ 'Nome': l.a.nome, 'Data': dataBR(x.k), 'Batidas': x.regs.map(r => (r.tipo === 'entrada' ? 'E ' : 'S ') + hhmm(r.ts) + (x.c.ign[r.id] ? ' (ignorada)' : '')).join('  '),
       'Fez (h)': Math.round(x.c.mins / 60 * 100) / 100, 'Abono (h)': Math.round((x.ab || 0) / 60 * 100) / 100, 'Devia (h)': Math.round(x.meta / 60 * 100) / 100, 'Observação': x.ab ? 'Abono: ' + x.abl[0].motivo : (x.prob ? x.c.mot.join(', ') : (x.pausa ? x.pausa.motivo : '')) })));

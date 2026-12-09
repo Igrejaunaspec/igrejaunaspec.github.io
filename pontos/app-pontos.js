@@ -72,7 +72,8 @@ function escalaTexto(a){
   if(a.por_demanda) return `${hs} · de acordo com a demanda`;
   if(!a.dias_semana || !a.dias_semana.length) return `${hs} · dias não cadastrados`;
   const lista = a.dias_semana.map(d => DIAS_NOME[d]).join(', ');
-  const por = a.horas_semana ? ` (${fmtH(a.horas_semana * 60 / a.dias_semana.length)} por dia)` : '';
+  const hsD = a.setor === 'conservacao' && +a.horas_semana === 30 ? 20 : +a.horas_semana;
+  const por = a.horas_semana ? ` (${fmtH(hsD * 60 / a.dias_semana.length)} por dia${hsD !== +a.horas_semana ? ' + 10h de presente no domingo' : ''})` : '';
   return `${hs} · ${lista}${por}${a.dias_semana_b && a.dias_semana_b.length ? ' · escala alternada' : ''}`;
 }
 
@@ -87,6 +88,10 @@ function metaDia(a, d){
   if(emPausa(a, d)) return 0;
   const hs = +a.horas_semana;
   if(a.por_demanda || !a.dias_semana || !a.dias_semana.length) return hs * 60 / 7;
+  // Limpeza com 30h: o domingo vale 10h (coberto pelo presente) e os dias da semana valem o resto (4h); falta = dia inteiro
+  const presente = a.setor === 'conservacao' && hs === 30 && chaveDia(d) >= '2026-09-01';
+  if(presente && d.getDay() === 0) return 600;
+  const hsDias = presente ? hs - 10 : hs;
   let dias = a.dias_semana;
   if(a.dias_semana_b && a.dias_semana_b.length && a.semana_a_ref){
     const p = a.semana_a_ref.split('-');
@@ -94,7 +99,7 @@ function metaDia(a, d){
     const semanas = Math.round((segundaDa(d) - ref) / (7 * 864e5));
     if(Math.abs(semanas) % 2 === 1) dias = a.dias_semana_b;
   }
-  return dias.includes(DIAS[d.getDay()]) ? hs * 60 / dias.length : 0;
+  return dias.includes(DIAS[d.getDay()]) ? hsDias * 60 / dias.length : 0;
 }
 // Agrupa batidas por dia: turno amarrado (par_id) fica no dia da entrada
 function agruparPorDia(regs){
