@@ -46,11 +46,18 @@ function feriadosNaSemana(f, ini){
   for(let i = 0; i < 7; i++){ const d = new Date(ini.getFullYear(), ini.getMonth(), ini.getDate() + i); const n = feriadoDe(d); if(n && dias.includes(d.getDay())) out.push({ d, n }); }
   return out;
 }
-/* carga da semana em minutos: horas por semana menos um dia de trabalho por feriado */
-function cargaSemana(f, ini){
-  const carga = (+f.horas_semana || 0) * 60, dias = diasDe(f);
-  return Math.max(0, carga - feriadosNaSemana(f, ini).length * carga / dias.length);
+/* minutos de um dia da escala: o que estiver cadastrado para aquele dia, senão a média da semana */
+function minutosDoDia(f, dia){
+  const hd = f && f.horas_dia;
+  if(hd && hd[dia] != null) return +hd[dia];
+  return (+f.horas_semana || 0) * 60 / diasDe(f).length;
 }
+/* carga da semana em minutos: horas por semana menos as horas de cada dia de trabalho que for feriado */
+function cargaSemana(f, ini){
+  const carga = (+f.horas_semana || 0) * 60;
+  return Math.max(0, carga - feriadosNaSemana(f, ini).reduce((t, x) => t + minutosDoDia(f, x.d.getDay()), 0));
+}
+const hDur = min => { const m = Math.round(min); return `${z(Math.floor(m / 60))}:${z(m % 60)}`; };
 /* minutos trabalhados em feriados no intervalo */
 function minutosFeriado(marcs, de, ate){
   let t = 0;
@@ -590,14 +597,20 @@ function editarFunc(f){
     <div class="field"><label>Nome</label><input type="text" name="nome" required value="${esc(f.nome)}"></div>
     <div class="field"><label>E-mail do login no app</label><input type="email" name="email" required value="${esc(f.email || '')}" placeholder="nome@adventistas.org"></div>
     <div class="field"><label>Cargo</label><input type="text" name="cargo" value="${esc(f.cargo || '')}" placeholder="Secretaria"></div>
-    <div class="field"><label>Horas por semana</label><input type="number" name="horas" min="1" max="60" step="0.5" required value="${+f.horas_semana}"></div>
-    <div class="field"><label>Dias de trabalho</label><div style="display:flex;gap:10px;flex-wrap:wrap">${[1, 2, 3, 4, 5, 6, 0].map(d => `<label class="chk"><input type="checkbox" name="dia${d}" ${diasDe(f).includes(d) ? 'checked' : ''}> ${DIA_CURTO[d]}</label>`).join('')}</div>
-      <div class="pf-muted" style="margin-top:4px">Serve para o feriado descontar da carga só quando cai num dia de trabalho da pessoa.</div></div>
+    <div class="field"><label>Horas por semana</label><input type="number" name="horas" min="1" max="60" step="0.01" required value="${+f.horas_semana}"></div>
+    <div class="field"><label>Escala (marque os dias e, se quiser, as horas de cada um)</label>
+      ${[1, 2, 3, 4, 5, 6, 0].map(d => `<div style="display:flex;gap:10px;align-items:center;margin:4px 0"><label class="chk" style="min-width:70px"><input type="checkbox" name="dia${d}" ${diasDe(f).includes(d) ? 'checked' : ''}> ${DIA_CURTO[d]}</label>
+        <input type="time" name="dur${d}" style="max-width:130px" value="${f.horas_dia && f.horas_dia[d] != null ? hDur(f.horas_dia[d]) : ''}" title="Horas trabalhadas nesse dia"></div>`).join('')}
+      <div class="pf-muted" style="margin-top:4px">O feriado só desconta da carga quando cai num dia marcado, e desconta as horas daquele dia. Se as horas do dia ficarem em branco, usa a média da semana. Preenchendo as horas, o total da semana é calculado sozinho.</div></div>
     ${novo ? '' : `<label class="chk"><input type="checkbox" name="ativo" ${f.ativo ? 'checked' : ''}> Ativo</label>`}`,
     async fd => {
       const dias = [0, 1, 2, 3, 4, 5, 6].filter(d => fd.get('dia' + d));
       if(!dias.length){ toast('Marque pelo menos um dia de trabalho.', 'err'); return false; }
-      const corpo = { nome: fd.get('nome').trim(), email: fd.get('email').trim().toLowerCase(), cargo: (fd.get('cargo') || '').trim() || null, horas_semana: +fd.get('horas'), dias_semana: dias };
+      const horasDia = {};
+      dias.forEach(d => { const v = fd.get('dur' + d); if(v){ const [h, m] = v.split(':').map(Number); horasDia[d] = h * 60 + m; } });
+      const todos = dias.every(d => horasDia[d] != null);
+      const semana = todos ? Math.round(dias.reduce((t, d) => t + horasDia[d], 0) / 60 * 100) / 100 : +fd.get('horas');
+      const corpo = { nome: fd.get('nome').trim(), email: fd.get('email').trim().toLowerCase(), cargo: (fd.get('cargo') || '').trim() || null, horas_semana: semana, dias_semana: dias, horas_dia: Object.keys(horasDia).length ? horasDia : null };
       if(novo) await api('pf_funcionarios', { method: 'POST', body: corpo, prefer: 'return=minimal' });
       else {
         corpo.ativo = !!fd.get('ativo');
