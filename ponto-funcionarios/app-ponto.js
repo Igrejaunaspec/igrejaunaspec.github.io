@@ -12,7 +12,7 @@
 'use strict';
 
 const PF = {
-  admin: false, funcId: undefined, eu: null,
+  admin: false, funcId: undefined, eu: null, vista: 'eu',
   aba: 'agora', mes: null, ficha: null,
   config: null, funcs: [], marcs: [], pedidos: [], minhas: [], meusPedidos: [],
   ultimoAuto: 0, local: null, timer: null
@@ -171,19 +171,22 @@ async function conferirFunc(){
 
 window.pfMontarAba = function(abas){
   PF.admin = !!(perfil && perfil.acesso_ponto_func);
-  const por = () => {
-    if(document.querySelector('#abasTopo button[data-culto="pontoFunc"]')) return;
+  const por = (chave, rot, tit, vista) => {
+    if(document.querySelector(`#abasTopo button[data-culto="${chave}"]`)) return;
     const b = document.createElement('button');
-    b.textContent = 'Ponto';
-    b.title = 'Ponto dos funcionários';
-    b.onclick = () => abrirPontoFunc();
-    b.dataset.culto = 'pontoFunc';
+    b.textContent = rot;
+    b.title = tit;
+    b.onclick = () => abrirPontoFunc(vista);
+    b.dataset.culto = chave;
     (abas || $('abasTopo')).appendChild(b);
   };
-  if(PF.admin) por();
+  if(PF.admin) por('pontoAdm', 'Ponto adm', 'Ponto dos funcionários: administração', 'adm');
   conferirFunc().then(id => {
     if(!id) return;
-    por();
+    por('pontoFunc', 'Ponto', 'Meu ponto', 'eu');
+    // o "Ponto" do dia a dia vem antes do "Ponto adm" no menu
+    const a = document.querySelector('#abasTopo button[data-culto="pontoAdm"]'), b = document.querySelector('#abasTopo button[data-culto="pontoFunc"]');
+    if(a && b) a.parentNode.insertBefore(b, a);
     try{ agruparMenuLateral(); }catch(e){}
     try{ montarNavCelular(); }catch(e){}
     baterAoAbrir();
@@ -200,27 +203,31 @@ async function baterAoAbrir(){
     const r = await rpc('pf_bater', { p_lat: loc.lat, p_lng: loc.lng, p_precisao: loc.prec, p_modo: 'auto' });
     if(r && r.ok){
       toast(`Ponto: entrada registrada às ${hhmm(r.ts)}.`, 'ok');
-      if(cultoAtual === 'pontoFunc') carregar();
+      if(cultoAtual === 'pontoFunc' || cultoAtual === 'pontoAdm') carregar();
     }
   }catch(e){}
 }
 document.addEventListener('visibilitychange', () => { if(document.visibilityState === 'visible' && PF.funcId) baterAoAbrir(); });
 
-async function abrirPontoFunc(){
+async function abrirPontoFunc(vista){
   estilo();
-  cultoAtual = 'pontoFunc';
-  marcarAba('pontoFunc');
-  mostrarPagina('pontoFunc');
-  const el = $('paginaPontoFunc');
   PF.admin = !!(perfil && perfil.acesso_ponto_func);
   await conferirFunc();
+  PF.vista = vista === 'adm' || (vista !== 'eu' && !PF.funcId) ? 'adm' : 'eu';
+  if(PF.vista === 'adm' && !PF.admin) PF.vista = 'eu';
+  const chave = PF.vista === 'adm' ? 'pontoAdm' : 'pontoFunc';
+  cultoAtual = chave;
+  marcarAba(chave);
+  mostrarPagina('pontoFunc');
+  const el = $('paginaPontoFunc');
+  el.innerHTML = '';
   if(!PF.admin && !PF.funcId){ el.innerHTML = '<div class="card"><div class="vazio">Você ainda não tem acesso ao ponto. Peça para a administração cadastrar o seu e-mail.</div></div>'; return; }
   if(!PF.mes){ const h = new Date(); PF.mes = new Date(h.getFullYear(), h.getMonth(), 1); }
   if(!el.innerHTML.trim()) el.innerHTML = '<div class="card"><div class="vazio">Carregando...</div></div>';
   await carregar();
-  if(PF.funcId) pegarLocal().then(() => { if(cultoAtual === 'pontoFunc') desenhar(); });
+  if(PF.funcId && PF.vista === 'eu') pegarLocal().then(() => { if(cultoAtual === 'pontoFunc') desenhar(); });
   clearInterval(PF.timer);
-  PF.timer = setInterval(() => { if(cultoAtual === 'pontoFunc' && document.visibilityState === 'visible' && !document.querySelector('.pf-modal-fundo')) carregar(); }, 60e3);
+  PF.timer = setInterval(() => { if((cultoAtual === 'pontoFunc' || cultoAtual === 'pontoAdm') && document.visibilityState === 'visible' && !document.querySelector('.pf-modal-fundo')) carregar(); }, 60e3);
 }
 window.abrirPontoFunc = abrirPontoFunc;
 window.pfSair = function(){ clearInterval(PF.timer); };
@@ -233,12 +240,12 @@ async function carregar(){
     const ate = new Date(PF.mes.getFullYear(), PF.mes.getMonth() + 1, 8);
     const hoje = new Date(); const semIni = inicioSemana(hoje); semIni.setDate(semIni.getDate() - 7);
     const tarefas = [];
-    if(PF.funcId){
+    if(PF.funcId && PF.vista === 'eu'){
       tarefas.push(api(`pf_funcionarios?select=*&id=eq.${PF.funcId}`).then(r => PF.eu = r && r[0]));
       tarefas.push(api(`pf_marcacoes?select=*&func_id=eq.${PF.funcId}&ts=gte.${semIni.toISOString()}&order=ts`).then(r => PF.minhas = r || []));
       tarefas.push(api(`pf_pedidos?select=*&func_id=eq.${PF.funcId}&order=criado_em.desc&limit=20`).then(r => PF.meusPedidos = r || []));
     }
-    if(PF.admin){
+    if(PF.admin && PF.vista === 'adm'){
       const ini = new Date(Math.min(desde, semIni));
       tarefas.push(api('pf_config?select=*&id=eq.1').then(r => PF.config = (r && r[0]) || {}));
       tarefas.push(api('pf_funcionarios?select=*&order=nome').then(r => PF.funcs = r || []));
@@ -255,9 +262,10 @@ async function carregar(){
 ===================================================================== */
 function desenhar(){
   const el = $('paginaPontoFunc');
-  let html = `<div class="pf-topo"><div><h2>Ponto</h2><div class="pf-sub">Controle interno de horário dos funcionários</div></div></div>`;
-  if(PF.funcId && PF.eu) html += htmlMeuPonto();
-  if(PF.admin) html += htmlAdmin();
+  const adm = PF.vista === 'adm';
+  let html = `<div class="pf-topo"><div><h2>${adm ? 'Ponto adm' : 'Ponto'}</h2><div class="pf-sub">${adm ? 'Administração do ponto dos funcionários' : esc((PF.eu && PF.eu.nome) || 'Meu ponto')}</div></div></div>`;
+  if(!adm && PF.eu) html += htmlMeuPonto();
+  if(adm) html += htmlAdmin();
   el.innerHTML = html;
   ligar(el);
 }
@@ -353,7 +361,7 @@ function htmlAdmin(){
   else if(PF.aba === 'funcs') corpo = htmlFuncs();
   else corpo = htmlLocal();
   const aviso = !PF.config || PF.config.lat == null ? `<div class="aviso" style="margin-bottom:12px">Falta marcar o local da igreja. Sem ele o ponto não bate sozinho. Abra <b>Local da igreja</b> estando dentro da igreja.</div>` : '';
-  return `<div style="margin-top:${PF.funcId ? 22 : 0}px">${PF.funcId ? '<h3 style="margin:0 0 10px;font-size:20px;color:var(--accent)">Administração</h3>' : ''}${aviso}
+  return `<div>${aviso}
     <div class="pf-abas">${abas.map(([k, r, n]) => `<button data-aba="${k}" class="${!PF.ficha && PF.aba === k ? 'on' : ''}">${r}${n ? `<span class="pf-num">${n}</span>` : ''}</button>`).join('')}</div>
     ${corpo}</div>`;
 }

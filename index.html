@@ -3334,7 +3334,7 @@ async function api(caminho, opcoes){
 /* ---------- registro de atividade (aba Pessoas: último acesso e última aba alterada) ---------- */
 const NOMES_ABA_ATIVIDADE = { sexta:'Culto de Sexta', sabado:'Roteiros', homiletico:'Homilético', escala:'Escala',
   calendario:'Calendário', agendamentos:'Agendamentos', pastoral:'Agenda Pastoral', minhaagenda:'Minha agenda', agenda:'Artes', medicos:'Médicos em Missão',
-  youtube:'YouTube', pedidoscompra:'Pedidos de compra', compras:'Compras', passador:'Passador', sorteio:'Sorteio de quartetos', ajustes:'Pedidos de ajuste', pessoas:'Pessoas', visualizadores:'Visualizadores', visitantes:'Visitantes', votacao:'Comissão', compartilhar:'Compartilhar', pontos:'Pontos', pontoFunc:'Ponto' };
+  youtube:'YouTube', pedidoscompra:'Pedidos de compra', compras:'Compras', passador:'Passador', sorteio:'Sorteio de quartetos', ajustes:'Pedidos de ajuste', pessoas:'Pessoas', visualizadores:'Visualizadores', visitantes:'Visitantes', votacao:'Comissão', compartilhar:'Compartilhar', pontos:'Pontos', pontoFunc:'Ponto', pontoAdm:'Ponto adm' };
 let atividadeUltimoEnvio = 0, atividadeUltimaAba = '', atividadeUltimaAbaEm = 0;
 function nomeAbaAtividade(caminho){
   if(/^formulario_schema/.test(caminho || '')){
@@ -4871,7 +4871,7 @@ function desenharLegendaETProximos(){
 // montarAbas() criou e insere titulos de grupo -- os botoes e seus cliques
 // continuam os mesmos, e a barra do celular continua lendo deles.
 const GRUPOS_MENU = [
-  ['Início', ['pontoFunc', 'pontos', 'inicio', 'ajustes']],
+  ['Início', ['pontoFunc', 'pontoAdm', 'pontos', 'inicio', 'ajustes']],
   ['Culto', ['sexta', 'sabado', 'homiletico', 'escala', 'teleprompter', 'projecao']],
   ['Agenda da igreja', ['calendario', 'agendamentos', 'pastoral', 'minhaagenda', 'agenda']],
   ['Comunidade', ['medicos', 'youtube', 'compras', 'passador', 'sorteio']],
@@ -4906,6 +4906,7 @@ const ICONES_MENU_SVG = {
   ajustes:'<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/>',
   pontos:'<circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/>',
   pontoFunc:'<path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><path d="M12 6.5v3.5l2 1.5"/>',
+  pontoAdm:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><circle cx="18" cy="15" r="4"/><path d="M18 13v2l1.3 1"/>',
   ponto:'<circle cx="12" cy="12" r="3"/>'
 };
 function svgIconeMenu(miolo){
@@ -6040,7 +6041,7 @@ function montarAbas(){
   else if(perfil.acesso_escala) abrirEscala();
   else if(perfil.acesso_compras) abrirCompras();
   else if(perfil.acesso_pontos && window.abrirPontos) window.abrirPontos();
-  else if(perfil.acesso_ponto_func && window.abrirPontoFunc) window.abrirPontoFunc();
+  else if(perfil.acesso_ponto_func && window.abrirPontoFunc) window.abrirPontoFunc('adm');
 }
 
 
@@ -6063,7 +6064,7 @@ if(document.readyState !== 'loading') aplicarModoCelular();
 if('serviceWorker' in navigator){ navigator.serviceWorker.register('/sw.js').catch(() => {}); }
 
 const ICONES_ABA = { calendario:'📅', agendamentos:'📝', agenda:'🖼️', youtube:'▶️', homiletico:'🎤', pastoral:'🗓️', minhaagenda:'👤', pessoas:'👥',
-  visualizadores:'👁️', visitantes:'🧳', votacao:'🗳️', compartilhar:'🔗', sexta:'📖', sabado:'📖', pontos:'⏱️', pontoFunc:'📍', mapa:'🗺️' };
+  visualizadores:'👁️', visitantes:'🧳', votacao:'🗳️', compartilhar:'🔗', sexta:'📖', sabado:'📖', pontos:'⏱️', pontoFunc:'📍', pontoAdm:'🗂️', mapa:'🗺️' };
 function botoesAbas(){ return Array.from(document.querySelectorAll('#abasTopo button')); }
 function abaPorChave(k){ return botoesAbas().find(b => b.dataset.culto === k); }
 function ehAbaRoteiro(b){ return /^Culto de /.test(b.textContent); }
@@ -13049,7 +13050,7 @@ async function verificarRoteiroRemoto(antesDeSalvar){
 document.addEventListener('visibilitychange', () => { if(document.hidden && sujo && emEdicao && emEdicao.id && !salvando){ try{ salvarRoteiro(true); }catch(e){} } });
 </script>
 <script src="/pontos/app-pontos.js?v=20261201o"></script>
-<script src="/ponto-funcionarios/app-ponto.js?v=20261209a"></script>
+<script src="/ponto-funcionarios/app-ponto.js?v=20261209b"></script>
 <script src="/medicos-em-missao/app-medicos.js?v=20261208m"></script>
 </body>
 </html>
