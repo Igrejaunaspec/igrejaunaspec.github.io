@@ -204,6 +204,12 @@ async function conferirFunc(){
   return PF.funcId;
 }
 
+/* reorganiza o menu lateral e deixa a conta (e-mail e sair) sempre no fim */
+function reagruparMenu(){
+  try{ if(document.querySelector('#abasTopo .grupo-titulo')) agruparMenuLateral(); }catch(e){}
+  try{ const a = $('abasTopo'), c = a && a.querySelector('.conta-lateral'); if(c) a.appendChild(c); }catch(e){}
+  try{ montarNavCelular(); }catch(e){}
+}
 window.pfMontarAba = function(abas){
   PF.admin = !!(perfil && perfil.acesso_ponto_func);
   const por = (chave, rot, tit, vista) => {
@@ -217,8 +223,7 @@ window.pfMontarAba = function(abas){
   };
   if(PF.admin){
     por('pontoAdm', 'Ponto adm', 'Ponto dos funcionários: administração', 'adm');
-    try{ if(document.querySelector('#abasTopo .grupo-titulo')) agruparMenuLateral(); }catch(e){}
-    try{ montarNavCelular(); }catch(e){}
+    reagruparMenu();
   }
   conferirFunc().then(id => {
     if(!id) return;
@@ -226,8 +231,7 @@ window.pfMontarAba = function(abas){
     // o "Ponto" do dia a dia vem antes do "Ponto adm" no menu
     const a = document.querySelector('#abasTopo button[data-culto="pontoAdm"]'), b = document.querySelector('#abasTopo button[data-culto="pontoFunc"]');
     if(a && b) a.parentNode.insertBefore(b, a);
-    try{ agruparMenuLateral(); }catch(e){}
-    try{ montarNavCelular(); }catch(e){}
+    reagruparMenu();
   });
 };
 
