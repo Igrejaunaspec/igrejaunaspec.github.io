@@ -1880,6 +1880,9 @@ body.lateral.menu-c3:not(.celular) .conta-lateral{padding-top:6px}
     <!-- ---------- Pontos do Trabalho Educativo (arquivo /pontos/app-pontos.js) ---------- -->
     <div id="paginaPontos" class="hidden"></div>
 
+    <!-- ---------- Ponto dos funcionários (arquivo /ponto-funcionarios/app-ponto.js) ---------- -->
+    <div id="paginaPontoFunc" class="hidden"></div>
+
     <!-- ---------- Médicos em Missão: painel da equipe (arquivo /medicos-em-missao/app-medicos.js) ---------- -->
     <div id="paginaMedicos" class="hidden"></div>
 
@@ -3331,7 +3334,7 @@ async function api(caminho, opcoes){
 /* ---------- registro de atividade (aba Pessoas: último acesso e última aba alterada) ---------- */
 const NOMES_ABA_ATIVIDADE = { sexta:'Culto de Sexta', sabado:'Roteiros', homiletico:'Homilético', escala:'Escala',
   calendario:'Calendário', agendamentos:'Agendamentos', pastoral:'Agenda Pastoral', minhaagenda:'Minha agenda', agenda:'Artes', medicos:'Médicos em Missão',
-  youtube:'YouTube', pedidoscompra:'Pedidos de compra', compras:'Compras', passador:'Passador', sorteio:'Sorteio de quartetos', ajustes:'Pedidos de ajuste', pessoas:'Pessoas', visualizadores:'Visualizadores', visitantes:'Visitantes', votacao:'Comissão', compartilhar:'Compartilhar', pontos:'Pontos' };
+  youtube:'YouTube', pedidoscompra:'Pedidos de compra', compras:'Compras', passador:'Passador', sorteio:'Sorteio de quartetos', ajustes:'Pedidos de ajuste', pessoas:'Pessoas', visualizadores:'Visualizadores', visitantes:'Visitantes', votacao:'Comissão', compartilhar:'Compartilhar', pontos:'Pontos', pontoFunc:'Ponto' };
 let atividadeUltimoEnvio = 0, atividadeUltimaAba = '', atividadeUltimaAbaEm = 0;
 function nomeAbaAtividade(caminho){
   if(/^formulario_schema/.test(caminho || '')){
@@ -4868,7 +4871,7 @@ function desenharLegendaETProximos(){
 // montarAbas() criou e insere titulos de grupo -- os botoes e seus cliques
 // continuam os mesmos, e a barra do celular continua lendo deles.
 const GRUPOS_MENU = [
-  ['Início', ['pontos', 'inicio', 'ajustes']],
+  ['Início', ['pontoFunc', 'pontos', 'inicio', 'ajustes']],
   ['Culto', ['sexta', 'sabado', 'homiletico', 'escala', 'teleprompter', 'projecao']],
   ['Agenda da igreja', ['calendario', 'agendamentos', 'pastoral', 'minhaagenda', 'agenda']],
   ['Comunidade', ['medicos', 'youtube', 'compras', 'passador', 'sorteio']],
@@ -4902,6 +4905,7 @@ const ICONES_MENU_SVG = {
   inicio:'<circle cx="12" cy="12" r="9.5"/><path d="m10 8.5 5.5 3.5-5.5 3.5z"/>',
   ajustes:'<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/>',
   pontos:'<circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/>',
+  pontoFunc:'<path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><path d="M12 6.5v3.5l2 1.5"/>',
   ponto:'<circle cx="12" cy="12" r="3"/>'
 };
 function svgIconeMenu(miolo){
@@ -5943,6 +5947,9 @@ function montarAbas(){
   // Pontos do Trabalho Educativo: quem tem o acesso marcado na aba Pessoas, ou aluno com login ligado ao cadastro
   if(window.pontosMontarAba) window.pontosMontarAba(abas);
 
+  // Ponto dos funcionários: quem tem o acesso marcado em Pessoas, ou funcionário com login ligado ao cadastro
+  if(window.pfMontarAba) window.pfMontarAba(abas);
+
   if(perfil.admin){
     const b = document.createElement('button');
     b.textContent = 'Pessoas';
@@ -6006,7 +6013,7 @@ function montarAbas(){
 
   // Abas com pagina propria dentro do app. Usado pra decidir a tela inicial
   // de quem nao tem nenhum culto/agenda liberado.
-  const temPaginaExtra = perfil.admin || perfil.acesso_escala || perfil.acesso_agendamentos || perfil.acesso_calendario || perfil.acesso_calendario_ver || perfil.acesso_youtube || perfil.acesso_homiletico || perfil.acesso_pastoral || perfil.acesso_pastoral_secretaria || perfil.acesso_agenda_pessoal || perfil.acesso_compras || perfil.acesso_pontos;
+  const temPaginaExtra = perfil.admin || perfil.acesso_escala || perfil.acesso_agendamentos || perfil.acesso_calendario || perfil.acesso_calendario_ver || perfil.acesso_youtube || perfil.acesso_homiletico || perfil.acesso_pastoral || perfil.acesso_pastoral_secretaria || perfil.acesso_agenda_pessoal || perfil.acesso_compras || perfil.acesso_pontos || perfil.acesso_ponto_func;
 
   if(permitidos.length === 0 && !podeEditarAgenda() && !temPaginaExtra){
     // Sem acesso de edicao a nenhum culto, agenda, ou aba extra: pode ser (a)
@@ -6033,6 +6040,7 @@ function montarAbas(){
   else if(perfil.acesso_escala) abrirEscala();
   else if(perfil.acesso_compras) abrirCompras();
   else if(perfil.acesso_pontos && window.abrirPontos) window.abrirPontos();
+  else if(perfil.acesso_ponto_func && window.abrirPontoFunc) window.abrirPontoFunc();
 }
 
 
@@ -6055,7 +6063,7 @@ if(document.readyState !== 'loading') aplicarModoCelular();
 if('serviceWorker' in navigator){ navigator.serviceWorker.register('/sw.js').catch(() => {}); }
 
 const ICONES_ABA = { calendario:'📅', agendamentos:'📝', agenda:'🖼️', youtube:'▶️', homiletico:'🎤', pastoral:'🗓️', minhaagenda:'👤', pessoas:'👥',
-  visualizadores:'👁️', visitantes:'🧳', votacao:'🗳️', compartilhar:'🔗', sexta:'📖', sabado:'📖', pontos:'⏱️', mapa:'🗺️' };
+  visualizadores:'👁️', visitantes:'🧳', votacao:'🗳️', compartilhar:'🔗', sexta:'📖', sabado:'📖', pontos:'⏱️', pontoFunc:'📍', mapa:'🗺️' };
 function botoesAbas(){ return Array.from(document.querySelectorAll('#abasTopo button')); }
 function abaPorChave(k){ return botoesAbas().find(b => b.dataset.culto === k); }
 function ehAbaRoteiro(b){ return /^Culto de /.test(b.textContent); }
@@ -6664,9 +6672,11 @@ function mostrarPaginaSemEfeito(qual){
   document.getElementById('paginaSorteio').classList.toggle('hidden',      qual !== 'sorteio');
   document.getElementById('paginaEscala').classList.toggle('hidden',       qual !== 'escala');
   document.getElementById('paginaPontos').classList.toggle('hidden',       qual !== 'pontos');
+  document.getElementById('paginaPontoFunc').classList.toggle('hidden',    qual !== 'pontoFunc');
   document.getElementById('paginaMedicos').classList.toggle('hidden',      qual !== 'medicos');
   document.getElementById('paginaMapa').classList.toggle('hidden',         qual !== 'mapa');
   if(qual !== 'pontos' && window.pontosSair) window.pontosSair();
+  if(qual !== 'pontoFunc' && window.pfSair) window.pfSair();
   if(qual !== 'medicos' && window.medicosSair) window.medicosSair();
 }
 
@@ -10154,7 +10164,7 @@ function desenharPessoas(pessoas){
     const eu = p.email === sessao.email;
     const d = document.createElement('div');
     d.className = 'pessoa pessoa2';
-    const chk = (c, rot, tit) => `<label class="chk"${tit ? ` title="${tit}"` : ''}><input type="checkbox" data-c="${c}" ${(c === 'acesso_agenda_pessoal' ? (p[c] || p.admin) : p[c]) ? 'checked' : ''} ${p.admin && c !== 'acesso_pontos' ? 'disabled' : ''}> ${rot}</label>`;
+    const chk = (c, rot, tit) => `<label class="chk"${tit ? ` title="${tit}"` : ''}><input type="checkbox" data-c="${c}" ${(c === 'acesso_agenda_pessoal' ? (p[c] || p.admin) : p[c]) ? 'checked' : ''} ${p.admin && c !== 'acesso_pontos' && c !== 'acesso_ponto_func' ? 'disabled' : ''}> ${rot}</label>`;
     d.innerHTML = `
       <div class="pessoa2-topo">
         <div class="pessoa2-quem">
@@ -10169,7 +10179,7 @@ function desenharPessoas(pessoas){
       <div class="pessoa2-grade">
         ${chk('acesso_sexta','Sexta')}${chk('acesso_sabado','Sábado')}${chk('acesso_agenda','Agenda')}${chk('acesso_agendamentos','Agendamentos')}${chk('acesso_calendario','Calendário')}
         ${chk('acesso_calendario_ver','Calendário (só ver)','Vê o calendário, mas não cria, edita nem apaga eventos')}${chk('acesso_escala','Escala')}${chk('acesso_youtube','YouTube')}${chk('acesso_homiletico','Homilético')}${chk('acesso_pastoral','Pastor (agenda)','Agenda Pastoral completa, com as anotações privadas')}
-        ${chk('acesso_pastoral_secretaria','Secretária (agenda)','Agenda Pastoral sem as anotações')}${chk('acesso_agenda_pessoal','Agenda pessoal','Agenda pessoal: só a própria pessoa e os administradores veem (administradores já têm a sua)')}${chk('acesso_medicos','Médicos em Missão','Painel do Médicos em Missão (inscrições com CPF, endereço e saúde)')}${chk('acesso_passador','Passador','Escolhe qual computador controla o passador de slides e a TV de retorno')}${chk('acesso_projecao','Projeção','Projeção: letras, imagens e vídeos no telão e o iPad como controle')}${chk('acesso_compras','Compras','Compras do Mercado Livre e notas fiscais')}${chk('acesso_comissao','Comissão','Controla a votação da Comissão de Nomeações e a tela da TV')}${chk('ver_homiletico_calendario','Pregações no Calendário','Mostra as pregações confirmadas no Calendário')}${chk('acesso_pontos','Pontos','Trabalho Educativo: pontos, calendário e banco de horas de todos os alunos (vale também para administrador: só vê quem estiver marcado)')}
+        ${chk('acesso_pastoral_secretaria','Secretária (agenda)','Agenda Pastoral sem as anotações')}${chk('acesso_agenda_pessoal','Agenda pessoal','Agenda pessoal: só a própria pessoa e os administradores veem (administradores já têm a sua)')}${chk('acesso_medicos','Médicos em Missão','Painel do Médicos em Missão (inscrições com CPF, endereço e saúde)')}${chk('acesso_passador','Passador','Escolhe qual computador controla o passador de slides e a TV de retorno')}${chk('acesso_projecao','Projeção','Projeção: letras, imagens e vídeos no telão e o iPad como controle')}${chk('acesso_compras','Compras','Compras do Mercado Livre e notas fiscais')}${chk('acesso_comissao','Comissão','Controla a votação da Comissão de Nomeações e a tela da TV')}${chk('ver_homiletico_calendario','Pregações no Calendário','Mostra as pregações confirmadas no Calendário')}${chk('acesso_pontos','Pontos','Trabalho Educativo: pontos, calendário e banco de horas de todos os alunos (vale também para administrador: só vê quem estiver marcado)')}${chk('acesso_ponto_func','Ponto funcionários','Ponto dos funcionários: quem está trabalhando, horas do mês, ajustes e cadastro (vale também para administrador: só vê quem estiver marcado)')}
       </div>
       <div class="pessoa2-setores">
         <span>Vê na agenda:</span>
@@ -10184,10 +10194,10 @@ function desenharPessoas(pessoas){
           toast('Acesso atualizado.', 'ok');
           if(campo === 'admin'){
             p.admin = cx.checked;
-            d.querySelectorAll('.pessoa2-grade input[data-c]').forEach(o => { o.disabled = p.admin && o.dataset.c !== 'acesso_pontos'; if(o.dataset.c === 'acesso_agenda_pessoal') o.checked = p.admin || !!p.acesso_agenda_pessoal; });
+            d.querySelectorAll('.pessoa2-grade input[data-c]').forEach(o => { o.disabled = p.admin && o.dataset.c !== 'acesso_pontos' && o.dataset.c !== 'acesso_ponto_func'; if(o.dataset.c === 'acesso_agenda_pessoal') o.checked = p.admin || !!p.acesso_agenda_pessoal; });
           }
         }catch(e){ cx.checked = !cx.checked; toast(e.message, 'err'); }
-        finally{ if(campo === 'admin') cx.disabled = eu; else cx.disabled = !!p.admin && campo !== 'acesso_pontos'; }
+        finally{ if(campo === 'admin') cx.disabled = eu; else cx.disabled = !!p.admin && campo !== 'acesso_pontos' && campo !== 'acesso_ponto_func'; }
       };
     });
     // Setores: guarda a lista inteira marcada (nao um booleano por coluna,
@@ -13039,6 +13049,7 @@ async function verificarRoteiroRemoto(antesDeSalvar){
 document.addEventListener('visibilitychange', () => { if(document.hidden && sujo && emEdicao && emEdicao.id && !salvando){ try{ salvarRoteiro(true); }catch(e){} } });
 </script>
 <script src="/pontos/app-pontos.js?v=20261201o"></script>
+<script src="/ponto-funcionarios/app-ponto.js?v=20261209a"></script>
 <script src="/medicos-em-missao/app-medicos.js?v=20261208m"></script>
 </body>
 </html>
