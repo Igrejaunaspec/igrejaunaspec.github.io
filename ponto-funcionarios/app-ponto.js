@@ -2,7 +2,7 @@
    PONTO DOS FUNCIONÁRIOS (controle interno) — dentro do app da igreja
    - Funcionário (login ligado ao cadastro pelo e-mail): abrir o app NÃO
      bate nada (é para bater no botão ou conferir as horas); bater sozinho
-     só pela automação do iPhone (chegar/sair); horas; pedido de ajuste.
+     só pela automação do iPhone (só a chegada); horas; pedido de ajuste.
    - Quem tem "Ponto funcionários" marcado em Pessoas: quem está agora,
      horas do mês, ficha com as marcações, ajustes, cadastro e local.
    Usa do app: api, escapar, toast, marcarAba, mostrarPagina, perfil,
@@ -313,8 +313,8 @@ function htmlSemanas(marcs, carga){
 function htmlIphone(){
   const url = `${SUPABASE_URL}/rest/v1/rpc/pf_atalho`;
   const copia = (rot, val) => `<div class="pf-muted">${rot}</div><div class="pf-copia"><code>${esc(val)}</code><button class="btn small" data-a="copiar" data-v="${esc(val)}">Copiar</button></div>`;
-  return `<details class="card"><summary style="cursor:pointer;font-weight:700;font-size:16px">Bater sozinho ao chegar e sair (iPhone)</summary>
-    <p class="pf-muted" style="margin-top:10px">Configure uma vez no app <b>Atalhos</b> do iPhone. Depois, o ponto bate sozinho quando você chega e quando sai da igreja, sem abrir nada.</p>
+  return `<details class="card"><summary style="cursor:pointer;font-weight:700;font-size:16px">Bater a entrada sozinho ao chegar (iPhone)</summary>
+    <p class="pf-muted" style="margin-top:10px">Configure uma vez no app <b>Atalhos</b> do iPhone. Depois, a entrada bate sozinha quando você chega à igreja, sem abrir nada. A saída é sempre pelo botão <b>Bater saída</b> aqui no app, porque às vezes a gente sai da igreja para outro lugar do campus e continua trabalhando.</p>
     ${copia('1. Endereço', url)}${copia('2. Chave do app (apikey)', SUPABASE_KEY)}${copia('3. Seu código pessoal (não compartilhe)', PF.eu.token_atalho || '')}
     <ol class="pf-passos">
       <li>Abra o app <b>Atalhos</b> → aba <b>Automação</b> → <b>+</b> (Nova automação).</li>
@@ -324,10 +324,9 @@ function htmlIphone(){
       <li>Toque na setinha <b>›</b> da ação: em <b>Método</b> escolha <b>POST</b>.</li>
       <li>Em <b>Cabeçalhos</b>, toque em <b>Adicionar novo cabeçalho</b>: na Chave escreva <b>apikey</b> e no Texto cole a <b>Chave do app</b> (item 2).</li>
       <li>Em <b>Corpo da solicitação</b> deixe <b>JSON</b> e adicione dois campos de <b>Texto</b>: <b>p_token</b> com o seu <b>código pessoal</b> (item 3), e <b>p_evento</b> com a palavra <b>chegada</b>.</li>
-      <li>Toque em <b>OK</b>. Pronto, a chegada está feita.</li>
-      <li>Faça de novo do passo 1 ao 8, mas escolhendo <b>Sair</b> no passo 2 e escrevendo <b>saida</b> (sem acento) no p_evento.</li>
+      <li>Toque em <b>OK</b>. Pronto.</li>
     </ol>
-    <p class="pf-muted">Se o seu código vazar, gere outro (e troque nos dois atalhos).</p>
+    <p class="pf-muted">Se o seu código vazar, gere outro e troque no atalho.</p>
     <div class="pf-acoes"><button class="btn" data-a="novoCodigo">Gerar novo código</button></div>
   </details>`;
 }
@@ -440,7 +439,7 @@ function htmlLocal(){
   const c = PF.config || {};
   const tem = c.lat != null;
   return `<div class="card"><h3 style="margin:0 0 6px">Local da igreja</h3>
-    <p class="pf-muted" style="margin:0 0 10px">Quem bate pelo botão fora deste círculo recebe um aviso, e a marcação fica como "fora da igreja". A chegada e a saída automáticas usam o local escolhido no próprio iPhone.</p>
+    <p class="pf-muted" style="margin:0 0 10px">Quem bate pelo botão fora deste círculo recebe um aviso, e a marcação fica como "fora da igreja". A entrada automática usa o local escolhido no próprio iPhone. A saída é sempre pelo botão.</p>
     ${tem ? `<p style="margin:0 0 6px">Marcado em <a href="https://www.google.com/maps?q=${c.lat},${c.lng}" target="_blank" rel="noopener">ver no mapa</a> · raio de <b>${c.raio_m} m</b></p>` : '<p><b>Ainda não marcado.</b></p>'}
     <div class="pf-acoes"><button class="btn primary" data-a="marcarLocal">Usar minha localização agora (estou na igreja)</button><button class="btn" data-a="raio">Mudar o raio</button></div></div>`;
 }
@@ -460,7 +459,7 @@ async function acao(a, b){
     if(a === 'pedir') return pedirAjuste();
     if(a === 'copiar'){ await navigator.clipboard.writeText(b.dataset.v); return toast('Copiado.', 'ok'); }
     if(a === 'novoCodigo'){
-      if(!await perguntar('Gerar novo código?', 'O código antigo para de funcionar. Você vai precisar colar o novo nos dois atalhos do iPhone.', 'Gerar')) return;
+      if(!await perguntar('Gerar novo código?', 'O código antigo para de funcionar. Você vai precisar colar o novo no atalho do iPhone.', 'Gerar')) return;
       PF.eu.token_atalho = await rpc('pf_novo_codigo'); toast('Novo código gerado.', 'ok'); return desenhar();
     }
     if(a === 'voltar'){ PF.ficha = null; return desenhar(); }
