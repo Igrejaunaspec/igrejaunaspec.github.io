@@ -74,6 +74,12 @@ function inicioContagem(f){
 }
 function inicioSemana(d){ const x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); const w = (x.getDay() + 6) % 7; x.setDate(x.getDate() - w); return x; }
 
+/* entrada ainda "aberta": é de hoje ou de menos de 8 horas atrás (quem vira a noite).
+   Entrada de um dia anterior sem saída conta como esquecida e não soma horas. */
+function aindaAberta(ts){
+  const d = new Date(ts), h = new Date();
+  return (d.getFullYear() === h.getFullYear() && d.getMonth() === h.getMonth() && d.getDate() === h.getDate()) || (h - d) < 8 * 36e5;
+}
 /* ---------- conta das horas: entrada + próxima saída (até 16h depois) ---------- */
 function pares(marcs){
   const ord = marcs.slice().sort((a, b) => new Date(a.ts) - new Date(b.ts));
@@ -95,13 +101,13 @@ function minutosEntre(marcs, de, ate){
     const a = new Date(p.ini.ts);
     if(a < de || a >= ate) return;
     if(p.fim) t += (new Date(p.fim.ts) - a) / 6e4;
-    else if(agora - a < 16 * 36e5) t += (agora - a) / 6e4;  // ainda trabalhando
+    else if(aindaAberta(p.ini.ts)) t += (agora - a) / 6e4;  // ainda trabalhando
   });
   return t;
 }
 function situacao(marcs){
   const ult = marcs.slice().sort((a, b) => new Date(b.ts) - new Date(a.ts))[0];
-  if(ult && ult.tipo === 'entrada' && Date.now() - new Date(ult.ts) < 16 * 36e5) return { trabalhando: true, desde: ult.ts };
+  if(ult && ult.tipo === 'entrada' && aindaAberta(ult.ts)) return { trabalhando: true, desde: ult.ts };
   return { trabalhando: false, ult };
 }
 
