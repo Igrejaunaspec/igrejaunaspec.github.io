@@ -8657,7 +8657,7 @@ async function ytCriarLive(){
 const YT_ARTE = {
   largura: 1280, altura: 720,
   selo:     { centroX: 193, base: 120.5, tam: 28, peso: 200 },
-  titulo:   { x: 85, larguraMax: 550, centroBase: 326, tamMax: 120, tamMin: 44, razaoLinha: 0.70, peso: 800 },
+  titulo:   { x: 85, larguraMax: 550, topo: 161, tamMax: 120, tamMin: 44, razaoLinha: 0.70, razaoTopo: 0.69, peso: 800 },
   pregador: { x: 135, base: 491, tam: 29, peso: 300 },
   data:     { x: 136, base: 533, tam: 28, peso: 300 },
   hora:     { x: 323, base: 531, tam: 26, peso: 300 },
@@ -8702,30 +8702,47 @@ function ytArteFonteCss(peso, tamanho){
   return `${peso} ${tamanho}px "League Spartan", "Montserrat", system-ui, sans-serif`;
 }
 
-/* quebra o titulo em linhas e acha o tamanho que cabe */
+/* quebra o titulo em linhas e acha o tamanho que cabe.
+   Em vez de encher a primeira linha, reparte as palavras de forma
+   equilibrada -- e o jeito que as artes do Photoshop sao feitas
+   ("Diante / do Trono", e nao "Diante do / Trono"). */
+function ytArteRepartir(ctx, palavras, n){
+  if(n <= 1) return [palavras.join(' ')];
+  const alvo = ctx.measureText(palavras.join(' ')).width / n;
+  const linhas = [];
+  let atual = '';
+  for(const pal of palavras){
+    if(!atual){ atual = pal; continue; }
+    if(linhas.length >= n - 1){ atual += ' ' + pal; continue; }
+    const tenta = atual + ' ' + pal;
+    const agora = Math.abs(ctx.measureText(atual).width - alvo);
+    const depois = Math.abs(ctx.measureText(tenta).width - alvo);
+    if(depois > agora){ linhas.push(atual); atual = pal; }
+    else atual = tenta;
+  }
+  if(atual) linhas.push(atual);
+  return linhas;
+}
+
 function ytArteMedirTitulo(ctx, texto){
   const t = YT_ARTE.titulo;
   const manuais = texto.split('\n').map(l => l.trim()).filter(Boolean);
-  for(let tam = t.tamMax; tam >= t.tamMin; tam -= 2){
+  const cabe = (linhas, tam) => {
+    if(linhas.length > 4) return false;
+    for(const l of linhas) if(ctx.measureText(l).width > t.larguraMax) return false;
+    return (linhas.length - 1) * tam * t.razaoLinha + tam <= 420;
+  };
+  for(let tam = t.tamMax; tam >= t.tamMin; tam -= 1){
     ctx.font = ytArteFonteCss(t.peso, tam);
-    let linhas = [];
-    let coube = true;
-    for(const bloco of manuais){
-      if(ctx.measureText(bloco).width <= t.larguraMax){ linhas.push(bloco); continue; }
-      // quebra por palavras
-      const palavras = bloco.split(/\s+/);
-      let linha = '';
-      for(const p of palavras){
-        const tenta = linha ? linha + ' ' + p : p;
-        if(ctx.measureText(tenta).width <= t.larguraMax){ linha = tenta; }
-        else if(linha){ linhas.push(linha); linha = p; }
-        else { coube = false; break; }   // uma palavra sozinha nao cabe
-      }
-      if(linha) linhas.push(linha);
-      if(!coube) break;
+    if(manuais.length > 1){                      // a pessoa quebrou na mao
+      if(cabe(manuais, tam)) return { tam, linhas: manuais };
+      continue;
     }
-    const alturaBloco = (linhas.length - 1) * tam * t.razaoLinha;
-    if(coube && linhas.length <= 4 && alturaBloco + tam <= 400) return { tam, linhas };
+    const palavras = manuais[0].split(/\s+/).filter(Boolean);
+    for(let n = 1; n <= Math.min(4, palavras.length); n++){
+      const linhas = ytArteRepartir(ctx, palavras, n);
+      if(linhas.length === n && cabe(linhas, tam)) return { tam, linhas };
+    }
   }
   ctx.font = ytArteFonteCss(t.peso, t.tamMin);
   return { tam: t.tamMin, linhas: manuais.slice(0, 4) };
@@ -8740,14 +8757,14 @@ async function ytDesenharArte(){
     await ytArteFonte();
     const ctx = tela.getContext('2d');
     const cor = ytArteCor;
-    const [fundo, topo, icPreg, icData, icHora] = await Promise.all([
+    const [fundo, luz, logo, icPreg, icData, icHora] = await Promise.all([
       ytArteCarregarImagem(`/assets/thumb/fundo-${cor}.jpg`),
-      ytArteCarregarImagem(`/assets/thumb/topo-${cor}.png`),
+      ytArteCarregarImagem(`/assets/thumb/luz-${cor}.png`),
+      ytArteCarregarImagem(`/assets/thumb/logo-${cor}.png`),
       ytArteCarregarImagem(`/assets/thumb/icone-pregador-${cor}.png`),
       ytArteCarregarImagem(`/assets/thumb/icone-data-${cor}.png`),
       ytArteCarregarImagem(`/assets/thumb/icone-hora-${cor}.png`),
     ]);
-    const brilho = cor === 'cinza' ? await ytArteCarregarImagem('/assets/thumb/brilho-cinza.png') : null;
 
     ctx.clearRect(0, 0, YT_ARTE.largura, YT_ARTE.altura);
     ctx.drawImage(fundo, 0, 0, YT_ARTE.largura, YT_ARTE.altura);
@@ -8770,7 +8787,8 @@ async function ytDesenharArte(){
       const { tam, linhas } = ytArteMedirTitulo(ctx, texto);
       ctx.font = ytArteFonteCss(YT_ARTE.titulo.peso, tam);
       const passo = tam * YT_ARTE.titulo.razaoLinha;
-      const primeira = YT_ARTE.titulo.centroBase - (linhas.length - 1) * passo / 2;
+      // o titulo e alinhado pelo topo (igual ao PSD), nao centralizado
+      const primeira = YT_ARTE.titulo.topo + tam * YT_ARTE.titulo.razaoTopo;
       linhas.forEach((l, i) => ctx.fillText(l, YT_ARTE.titulo.x, primeira + i * passo));
     }
 
@@ -8816,14 +8834,14 @@ async function ytDesenharArte(){
       ctx.restore();
     }
 
-    // brilho por cima (so no cinza) e depois o logo
-    if(brilho){
-      ctx.save();
-      ctx.globalCompositeOperation = 'lighter';
-      ctx.drawImage(brilho, 0, 0, YT_ARTE.largura, YT_ARTE.altura);
-      ctx.restore();
-    }
-    ctx.drawImage(topo, 0, 0, YT_ARTE.largura, YT_ARTE.altura);
+    // a luz do PSD e uma camada de "subexposicao linear": no navegador isso
+    // e o modo 'lighter' (soma). Desenhada como camada normal ela lavava a foto.
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.drawImage(luz, 0, 0, YT_ARTE.largura, YT_ARTE.altura);
+    ctx.restore();
+    // o logo vem por ultimo, pra foto nunca cobrir ele
+    ctx.drawImage(logo, 0, 0, YT_ARTE.largura, YT_ARTE.altura);
   }catch(e){
     toast(e.message, 'erro');
   }finally{
