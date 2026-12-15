@@ -208,6 +208,8 @@
   .yt-termo .n{flex:0 0 auto;color:var(--muted);font-size:12.5px;}
   .yt-marca{font-size:11.5px;padding:2px 9px;border-radius:20px;white-space:nowrap;}
   .yt-acima{background:#e6f5ec;color:#1a7f4b;} .yt-abaixo{background:#f3f4f6;color:var(--muted);}
+  .yt-entendi{margin-top:8px;background:#eef4fd;border:1px solid #cddffa;color:#1e3a8a;border-radius:10px;padding:9px 12px;font-size:13px;line-height:1.5;}
+  .yt-falta{margin-top:4px;color:#92400e;}
   @media (max-width:760px){
     .yt-form{grid-template-columns:1fr;}
     .yt-barra .nome{flex:0 0 120px;font-size:12.5px;}
@@ -2020,6 +2022,12 @@ body.lateral.menu-c3:not(.celular) .conta-lateral{padding-top:6px}
       <div id="ytLadoCriar" class="hidden">
         <div class="card">
           <div class="yt-form">
+            <div class="yt-campo yt-largo">
+              <label for="ytLivre">Escreva do seu jeito</label>
+              <input type="text" id="ytLivre" placeholder="culto de sexta, A Travessia, Pr. Jimmy Cardoso" oninput="ytEntender()" autocomplete="off">
+              <small class="hint">Pode escrever solto: "2º culto, Nasce a Esperança, Pr. Silvano Barbosa" ou "musical 20/12, Quarteto Arautos do Rei". Os campos abaixo se preenchem sozinhos e você pode corrigir qualquer um.</small>
+              <div id="ytEntendi"></div>
+            </div>
             <div class="yt-campo">
               <label for="ytModelo">Tipo de culto</label>
               <select id="ytModelo" onchange="ytModeloMudou()">
@@ -8308,14 +8316,133 @@ function ytMontarTitulo(){
 
 function ytTituloEditado(){ ytTituloManual = true; }
 
+/* ---------- a caixa "escreva do seu jeito" ----------
+   Le uma linha solta e preenche os campos sozinho. Nao usa IA: sao regras
+   simples sobre o jeito que a igreja escreve os titulos. Sempre mostra o
+   que entendeu, pra dar pra corrigir antes de criar. */
+
+const YT_DIAS_SEMANA = { domingo:0, segunda:1, terca:2, 'terça':2, quarta:3, quinta:4, sexta:5, sabado:6, 'sábado':6 };
+
+function ytSemAcento(s){ return s.normalize('NFD').replace(/[̀-ͯ]/g, ''); }
+
+function ytDataISO(d){
+  return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+}
+
+function ytEntender(){
+  const bruto = document.getElementById('ytLivre').value;
+  const caixa = document.getElementById('ytEntendi');
+  if(!bruto.trim()){ caixa.innerHTML = ''; return; }
+
+  let resto = ' ' + bruto + ' ';
+  const tirar = (re) => { const m = resto.match(re); if(m) resto = resto.replace(m[0], ' , '); return m; };
+  const t = () => ytSemAcento(resto.toLowerCase());
+
+  // 1) tipo de culto
+  let modelo = '';
+  if(/\bmusicais?\b|\bmusical\b/.test(t())) { modelo = 'musical'; tirar(/\bmusicais?\b|\bmusical\b/i); }
+  else if(/(2\s*[ºo°]|segundo)\s*culto/.test(t())) { modelo = 'segundo'; tirar(/(2\s*[ºo°]|segundo)\s*culto/i); }
+  else if(/(1\s*[ºo°]|primeiro)\s*culto/.test(t())) { modelo = 'primeiro'; tirar(/(1\s*[ºo°]|primeiro)\s*culto/i); }
+  else if(/culto\s+de\s+sexta|\bsexta\b/.test(t())) { modelo = 'sexta'; tirar(/culto\s+de\s+sexta/i) || tirar(/\bsexta(-feira)?\b/i); }
+
+  // 2) horario: "20h", "19:30", "as 8h"
+  let hora = '';
+  const mh = tirar(/\b(\d{1,2})\s*(?:h|:)\s*(\d{2})?\b(?!\s*\/)/i);
+  if(mh){
+    const hh = String(Math.min(23, parseInt(mh[1], 10))).padStart(2,'0');
+    hora = hh + ':' + (mh[2] || '00');
+  }
+
+  // 3) data: "20/12", "20/12/2026", "hoje", "amanha", ou o nome do dia
+  let data = '';
+  const md = tirar(/\b(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?\b/);
+  if(md){
+    const hoje = new Date();
+    let ano = md[3] ? parseInt(md[3], 10) : hoje.getFullYear();
+    if(ano < 100) ano += 2000;
+    const d = new Date(ano, parseInt(md[2],10) - 1, parseInt(md[1],10));
+    if(!md[3] && d < new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate())) d.setFullYear(ano + 1);
+    data = ytDataISO(d);
+  } else if(/\bhoje\b/.test(t())){ tirar(/\bhoje\b/i); data = ytDataISO(new Date()); }
+  else if(/\bamanha\b/.test(t())){ tirar(/\bamanh[aã]\b/i); const d = new Date(); d.setDate(d.getDate()+1); data = ytDataISO(d); }
+  else {
+    for(const nome in YT_DIAS_SEMANA){
+      const re = new RegExp('\\b' + nome + '(-feira)?\\b', 'i');
+      if(re.test(ytSemAcento(resto.toLowerCase())) || re.test(resto.toLowerCase())){
+        tirar(re);
+        data = ytProximoDia(YT_DIAS_SEMANA[nome]);
+        break;
+      }
+    }
+  }
+
+  // 4) o que sobrou: tema e pregador
+  const pedacos = resto.split(/\s*[,|]\s*/).map(p => p.replace(/\s+/g,' ').trim()).filter(p => p.length > 1);
+  const juntar = pedacos.join(', ');
+  const limpar = x => x.replace(/^[\s,|-]+|[\s,|-]+$/g, '').trim();
+  let tema = '', pregador = '', nome = '';
+  if(modelo === 'musical'){
+    nome = limpar(juntar.replace(/,/g, ' '));
+  } else {
+    // "Pr.", "Pra.", "Pastor": dali pra frente e o nome de quem prega,
+    // mesmo quando a pessoa escreveu tudo sem virgula
+    const mp = juntar.match(/\b(pr\.?|pra\.?|pastor|pastora)\b/i);
+    if(mp){
+      const i = juntar.toLowerCase().indexOf(mp[0].toLowerCase());
+      tema = limpar(juntar.slice(0, i)).replace(/,/g, ' ').replace(/\s+/g,' ').trim();
+      pregador = limpar(juntar.slice(i)).replace(/,/g, ' ').replace(/\s+/g,' ').trim();
+    } else if(pedacos.length >= 2){
+      pregador = limpar(pedacos[pedacos.length - 1]);
+      tema = limpar(pedacos.slice(0, -1).join(' '));
+    } else {
+      tema = limpar(juntar);
+    }
+  }
+
+  // 5) preenche os campos
+  if(modelo){
+    document.getElementById('ytModelo').value = modelo;
+    const m = YT_MODELOS[modelo];
+    document.getElementById('ytCampoTema').style.display = modelo === 'musical' ? 'none' : '';
+    document.getElementById('ytCampoPregador').style.display = modelo === 'musical' ? 'none' : '';
+    document.getElementById('ytCampoNome').style.display = modelo === 'musical' ? '' : 'none';
+    if(!hora && m.hora) hora = m.hora;
+    if(!data && m.diaSemana !== null) data = ytProximoDia(m.diaSemana);
+  }
+  // a caixa manda nos campos: o que ela nao achou fica em branco, pra nao
+  // sobrar pedaco do que foi digitado antes
+  document.getElementById('ytTema').value = tema;
+  document.getElementById('ytPregador').value = pregador;
+  document.getElementById('ytNome').value = nome;
+  if(data) document.getElementById('ytData').value = data;
+  if(hora) document.getElementById('ytHora').value = hora;
+  ytTituloManual = false;
+  ytMontarTitulo();
+
+  // 6) mostra o que entendeu
+  const NOME_MODELO = { sexta:'Culto de Sexta', primeiro:'1º Culto', segundo:'2º Culto', musical:'Musical' };
+  const faltando = [];
+  if(!modelo) faltando.push('qual culto é');
+  if(!data) faltando.push('a data');
+  if(!hora) faltando.push('o horário');
+  if(modelo !== 'musical' && !pregador) faltando.push('quem prega');
+  const quando = data ? new Date(data + 'T12:00:00').toLocaleDateString('pt-BR', { weekday:'long', day:'2-digit', month:'2-digit' }) : '';
+  caixa.innerHTML = `<div class="yt-entendi">
+      <b>Entendi:</b> ${escapar(NOME_MODELO[modelo] || 'culto não identificado')}${quando ? ' · ' + escapar(quando) : ''}${hora ? ' às ' + escapar(hora) : ''}
+      ${tema ? ' · tema: ' + escapar(tema) : ''}${pregador ? ' · prega: ' + escapar(pregador) : ''}${nome ? ' · ' + escapar(nome) : ''}
+      ${faltando.length ? `<div class="yt-falta">Ainda falta ${faltando.join(', ')} — preencha nos campos abaixo.</div>` : ''}
+    </div>`;
+}
+
 function ytLimparFormulario(){
-  ['ytTema','ytPregador','ytNome','ytTituloFinal','ytDescricao'].forEach(id => { const e = document.getElementById(id); if(e) e.value = ''; });
+  ['ytLivre','ytTema','ytPregador','ytNome','ytTituloFinal','ytDescricao'].forEach(id => { const e = document.getElementById(id); if(e) e.value = ''; });
   ytThumbDados = null;
   ytTituloManual = false;
   document.getElementById('ytPrevia').classList.add('hidden');
   document.getElementById('ytSoltaTexto').classList.remove('hidden');
   document.getElementById('ytPreviaInfo').textContent = '';
   document.getElementById('ytResultadoCriar').innerHTML = '';
+  document.getElementById('ytEntendi').innerHTML = '';
   ytModeloMudou();
 }
 
