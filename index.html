@@ -208,6 +208,38 @@
   .yt-termo .n{flex:0 0 auto;color:var(--muted);font-size:12.5px;}
   .yt-marca{font-size:11.5px;padding:2px 9px;border-radius:20px;white-space:nowrap;}
   .yt-acima{background:#e6f5ec;color:#1a7f4b;} .yt-abaixo{background:#f3f4f6;color:var(--muted);}
+  /* League Spartan: fonte das artes de thumbnail, guardada no proprio site */
+  @font-face{font-family:'League Spartan';font-style:normal;font-weight:200;font-display:swap;
+    src:url('/assets/fonts/league-spartan-latin-200-normal.woff2') format('woff2');
+    unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;}
+  @font-face{font-family:'League Spartan';font-style:normal;font-weight:200;font-display:swap;
+    src:url('/assets/fonts/league-spartan-latin-ext-200-normal.woff2') format('woff2');
+    unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF;}
+  @font-face{font-family:'League Spartan';font-style:normal;font-weight:300;font-display:swap;
+    src:url('/assets/fonts/league-spartan-latin-300-normal.woff2') format('woff2');
+    unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;}
+  @font-face{font-family:'League Spartan';font-style:normal;font-weight:300;font-display:swap;
+    src:url('/assets/fonts/league-spartan-latin-ext-300-normal.woff2') format('woff2');
+    unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF;}
+  @font-face{font-family:'League Spartan';font-style:normal;font-weight:800;font-display:swap;
+    src:url('/assets/fonts/league-spartan-latin-800-normal.woff2') format('woff2');
+    unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;}
+  @font-face{font-family:'League Spartan';font-style:normal;font-weight:800;font-display:swap;
+    src:url('/assets/fonts/league-spartan-latin-ext-800-normal.woff2') format('woff2');
+    unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF;}
+  @font-face{font-family:'League Spartan';font-style:normal;font-weight:900;font-display:swap;
+    src:url('/assets/fonts/league-spartan-latin-900-normal.woff2') format('woff2');
+    unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;}
+  @font-face{font-family:'League Spartan';font-style:normal;font-weight:900;font-display:swap;
+    src:url('/assets/fonts/league-spartan-latin-ext-900-normal.woff2') format('woff2');
+    unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF;}
+  .yt-tela{width:100%;max-width:620px;aspect-ratio:16/9;display:block;border-radius:10px;border:1px solid var(--border);background:#111;}
+  .yt-arte-campos{display:grid;grid-template-columns:1fr 1fr;gap:12px 16px;margin-top:14px;}
+  .yt-chave{display:flex;align-items:center;gap:8px;font-size:13.5px;color:var(--text);font-weight:400;}
+  .yt-chave input{width:auto;}
+  .yt-reguas{display:grid;grid-template-columns:auto 1fr;gap:8px 12px;align-items:center;font-size:12.5px;color:var(--muted);}
+  .yt-reguas input[type=range]{width:100%;}
+  @media (max-width:760px){ .yt-arte-campos{grid-template-columns:1fr;} }
   .yt-entendi{margin-top:8px;background:#eef4fd;border:1px solid #cddffa;color:#1e3a8a;border-radius:10px;padding:9px 12px;font-size:13px;line-height:1.5;}
   .yt-falta{margin-top:4px;color:#92400e;}
   @media (max-width:760px){
@@ -2078,13 +2110,75 @@ body.lateral.menu-c3:not(.celular) .conta-lateral{padding-top:6px}
             </div>
             <div class="yt-campo yt-largo">
               <label>Imagem de capa (thumbnail)</label>
-              <div id="ytSolta" class="yt-solta" onclick="document.getElementById('ytArquivo').click()"
-                   ondragover="ytArrastando(event, true)" ondragleave="ytArrastando(event, false)" ondrop="ytSoltou(event)">
-                <div id="ytSoltaTexto">Arraste a imagem aqui, ou clique para escolher<br><small class="hint">JPG ou PNG, 1280×720. Se passar de 2 MB eu encolho sozinho.</small></div>
-                <img id="ytPrevia" class="hidden" alt="">
+              <div class="cmp-lados" style="margin-bottom:10px;">
+                <button type="button" class="on" id="ytArteBtnMontar" onclick="ytArteLado('montar')">Montar a arte aqui</button>
+                <button type="button" id="ytArteBtnPronta" onclick="ytArteLado('pronta')">Já tenho a imagem</button>
               </div>
-              <input type="file" id="ytArquivo" accept="image/*" class="hidden" onchange="ytEscolheuArquivo(event)">
-              <div id="ytPreviaInfo" class="hint" style="margin-top:6px;"></div>
+
+              <!-- montar a arte -->
+              <div id="ytArtePainel">
+                <canvas id="ytArteTela" width="1280" height="720" class="yt-tela"></canvas>
+                <div class="yt-arte-campos">
+                  <div class="yt-campo">
+                    <label>Cor do modelo</label>
+                    <div class="pc-filtros" id="ytArteCores">
+                      <button type="button" class="pc-filtro on" data-cor="azul" onclick="document.getElementById('ytArteCores').dataset.mexido='1';ytArteTrocarCor('azul')">Azul</button>
+                      <button type="button" class="pc-filtro" data-cor="cinza" onclick="document.getElementById('ytArteCores').dataset.mexido='1';ytArteTrocarCor('cinza')">Cinza</button>
+                    </div>
+                  </div>
+                  <div class="yt-campo">
+                    <label for="ytArteSelo">Selo de cima</label>
+                    <input type="text" id="ytArteSelo" oninput="ytArteMexeu(event)" placeholder="Culto de Sábado">
+                  </div>
+                  <div class="yt-campo yt-largo">
+                    <label for="ytArteTitulo">Título na arte</label>
+                    <textarea id="ytArteTitulo" rows="2" oninput="ytArteMexeu(event)" placeholder="Nasce a Esperança"></textarea>
+                    <small class="hint">O tamanho se ajusta sozinho. Aperte Enter para forçar uma quebra de linha.</small>
+                  </div>
+                  <div class="yt-campo">
+                    <label for="ytArtePregador">Nome na arte</label>
+                    <input type="text" id="ytArtePregador" oninput="ytArteMexeu(event)" placeholder="Pr. Silvano Barbosa">
+                  </div>
+                  <div class="yt-campo">
+                    <label>Data e horário na arte</label>
+                    <label class="yt-chave"><input type="checkbox" id="ytArteMostrarData" checked onchange="ytDesenharArte()"> mostrar</label>
+                  </div>
+                  <div class="yt-campo yt-largo">
+                    <label>Foto do pregador</label>
+                    <div id="ytArteSolta" class="yt-solta" onclick="document.getElementById('ytArteArquivo').click()"
+                         ondragover="ytArrastando(event, true)" ondragleave="ytArrastando(event, false)"
+                         ondrop="event.preventDefault();this.classList.remove('sobre');var f=event.dataTransfer.files[0];if(f)ytArteUsarFoto(f)">
+                      Arraste a foto do pregador aqui, ou clique para escolher
+                    </div>
+                    <input type="file" id="ytArteArquivo" accept="image/*" class="hidden" onchange="var f=event.target.files[0];if(f)ytArteUsarFoto(f)">
+                    <div id="ytArteFotoInfo" class="hint" style="margin-top:6px;"></div>
+                    <button type="button" class="btn small hidden" id="ytArteBtnFundo" style="margin-top:8px;" onclick="ytArteTirarFundo()">Tirar o fundo da foto</button>
+                  </div>
+                  <div class="yt-campo yt-largo">
+                    <label>Ajustar a foto</label>
+                    <div class="yt-reguas">
+                      <span>Tamanho</span><input type="range" id="ytArteZoom" min="50" max="200" value="100" oninput="ytArteAjustar()">
+                      <span>Esquerda / direita</span><input type="range" id="ytArteX" min="-400" max="400" value="0" oninput="ytArteAjustar()">
+                      <span>Cima / baixo</span><input type="range" id="ytArteY" min="-300" max="300" value="0" oninput="ytArteAjustar()">
+                    </div>
+                  </div>
+                </div>
+                <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px;">
+                  <button type="button" class="btn primary" onclick="ytArteUsarComoCapa()">Usar esta arte como capa</button>
+                  <button type="button" class="btn" onclick="ytArteBaixar()">Baixar a imagem</button>
+                </div>
+              </div>
+
+              <!-- imagem pronta -->
+              <div id="ytPainelPronta" class="hidden">
+                <div id="ytSolta" class="yt-solta" onclick="document.getElementById('ytArquivo').click()"
+                     ondragover="ytArrastando(event, true)" ondragleave="ytArrastando(event, false)" ondrop="ytSoltou(event)">
+                  <div id="ytSoltaTexto">Arraste a imagem aqui, ou clique para escolher<br><small class="hint">JPG ou PNG, 1280×720. Se passar de 2 MB eu encolho sozinho.</small></div>
+                  <img id="ytPrevia" class="hidden" alt="">
+                </div>
+                <input type="file" id="ytArquivo" accept="image/*" class="hidden" onchange="ytEscolheuArquivo(event)">
+                <div id="ytPreviaInfo" class="hint" style="margin-top:6px;"></div>
+              </div>
             </div>
             <div class="yt-campo yt-largo">
               <label for="ytDescricao">Descrição</label>
@@ -8193,6 +8287,7 @@ function ytAbrirLado(qual){
   } else if(qual === 'criar'){
     sub.textContent = 'Monte o título, escolha a data e a imagem de capa, e a live é criada direto no canal.';
     ytPrepararFormulario();
+    ytArteDoFormulario();
   } else {
     sub.textContent = 'Números do canal, de onde vem o público e o que as pessoas digitam para achar vocês.';
     ytCarregarAnalise();
@@ -8418,6 +8513,7 @@ function ytEntender(){
   if(hora) document.getElementById('ytHora').value = hora;
   ytTituloManual = false;
   ytMontarTitulo();
+  if(typeof ytArteDoFormulario === 'function') ytArteDoFormulario();
 
   // 6) mostra o que entendeu
   const NOME_MODELO = { sexta:'Culto de Sexta', primeiro:'1º Culto', segundo:'2º Culto', musical:'Musical' };
@@ -8548,6 +8644,311 @@ async function ytCriarLive(){
     btn.disabled = false;
     btn.textContent = textoAntes;
   }
+}
+
+/* =====================================================================
+   GERADOR DE THUMBNAIL
+   Desenha a arte do culto igual ao modelo do Photoshop. O fundo (predio,
+   textura, cruz, faixa e logo) sai direto dos PSDs e esta em /assets/thumb.
+   Por cima o app escreve os textos com a fonte League Spartan e encaixa a
+   foto do pregador. Medidas tiradas dos proprios PSDs.
+===================================================================== */
+
+const YT_ARTE = {
+  largura: 1280, altura: 720,
+  selo:     { centroX: 193, base: 120.5, tam: 28, peso: 200 },
+  titulo:   { x: 85, larguraMax: 550, centroBase: 326, tamMax: 120, tamMin: 44, razaoLinha: 0.70, peso: 800 },
+  pregador: { x: 135, base: 491, tam: 29, peso: 300 },
+  data:     { x: 136, base: 533, tam: 28, peso: 300 },
+  hora:     { x: 323, base: 531, tam: 26, peso: 300 },
+  icones:   { pregador: { x: 92, y: 474 }, data: { x: 89, y: 508 }, hora: { x: 293, y: 509 } },
+  foto:     { topo: 81, base: 720, direita: 1243 },
+};
+
+let ytArteCor = 'azul';
+let ytArteFoto = null;        // Image da foto do pregador
+let ytArteFotoAjuste = { zoom: 1, x: 0, y: 0 };
+let ytArteImagens = {};       // cache das imagens de fundo
+let ytArteFonteOk = false;
+let ytArteDesenhando = false;
+
+function ytArteCarregarImagem(src){
+  if(ytArteImagens[src]) return ytArteImagens[src];
+  ytArteImagens[src] = new Promise((ok, erro) => {
+    const i = new Image();
+    i.crossOrigin = 'anonymous';
+    i.onload = () => ok(i);
+    i.onerror = () => erro(new Error('Não consegui carregar ' + src));
+    i.src = src;
+  });
+  return ytArteImagens[src];
+}
+
+async function ytArteFonte(){
+  if(ytArteFonteOk) return;
+  try{
+    if(document.fonts && document.fonts.load){
+      await Promise.all([
+        document.fonts.load('200 28px "League Spartan"'),
+        document.fonts.load('300 29px "League Spartan"'),
+        document.fonts.load('800 100px "League Spartan"'),
+      ]);
+    }
+  }catch(e){ /* segue com a fonte que tiver */ }
+  ytArteFonteOk = true;
+}
+
+function ytArteFonteCss(peso, tamanho){
+  return `${peso} ${tamanho}px "League Spartan", "Montserrat", system-ui, sans-serif`;
+}
+
+/* quebra o titulo em linhas e acha o tamanho que cabe */
+function ytArteMedirTitulo(ctx, texto){
+  const t = YT_ARTE.titulo;
+  const manuais = texto.split('\n').map(l => l.trim()).filter(Boolean);
+  for(let tam = t.tamMax; tam >= t.tamMin; tam -= 2){
+    ctx.font = ytArteFonteCss(t.peso, tam);
+    let linhas = [];
+    let coube = true;
+    for(const bloco of manuais){
+      if(ctx.measureText(bloco).width <= t.larguraMax){ linhas.push(bloco); continue; }
+      // quebra por palavras
+      const palavras = bloco.split(/\s+/);
+      let linha = '';
+      for(const p of palavras){
+        const tenta = linha ? linha + ' ' + p : p;
+        if(ctx.measureText(tenta).width <= t.larguraMax){ linha = tenta; }
+        else if(linha){ linhas.push(linha); linha = p; }
+        else { coube = false; break; }   // uma palavra sozinha nao cabe
+      }
+      if(linha) linhas.push(linha);
+      if(!coube) break;
+    }
+    const alturaBloco = (linhas.length - 1) * tam * t.razaoLinha;
+    if(coube && linhas.length <= 4 && alturaBloco + tam <= 400) return { tam, linhas };
+  }
+  ctx.font = ytArteFonteCss(t.peso, t.tamMin);
+  return { tam: t.tamMin, linhas: manuais.slice(0, 4) };
+}
+
+async function ytDesenharArte(){
+  const tela = document.getElementById('ytArteTela');
+  if(!tela) return;
+  if(ytArteDesenhando) return;
+  ytArteDesenhando = true;
+  try{
+    await ytArteFonte();
+    const ctx = tela.getContext('2d');
+    const cor = ytArteCor;
+    const [fundo, topo, icPreg, icData, icHora] = await Promise.all([
+      ytArteCarregarImagem(`/assets/thumb/fundo-${cor}.jpg`),
+      ytArteCarregarImagem(`/assets/thumb/topo-${cor}.png`),
+      ytArteCarregarImagem(`/assets/thumb/icone-pregador-${cor}.png`),
+      ytArteCarregarImagem(`/assets/thumb/icone-data-${cor}.png`),
+      ytArteCarregarImagem(`/assets/thumb/icone-hora-${cor}.png`),
+    ]);
+    const brilho = cor === 'cinza' ? await ytArteCarregarImagem('/assets/thumb/brilho-cinza.png') : null;
+
+    ctx.clearRect(0, 0, YT_ARTE.largura, YT_ARTE.altura);
+    ctx.drawImage(fundo, 0, 0, YT_ARTE.largura, YT_ARTE.altura);
+
+    ctx.fillStyle = '#FFFFFF';
+    ctx.textBaseline = 'alphabetic';
+
+    // selo do culto
+    const selo = (document.getElementById('ytArteSelo').value || '').trim();
+    if(selo){
+      ctx.font = ytArteFonteCss(YT_ARTE.selo.peso, YT_ARTE.selo.tam);
+      ctx.textAlign = 'center';
+      ctx.fillText(selo, YT_ARTE.selo.centroX, YT_ARTE.selo.base);
+    }
+
+    // titulo
+    ctx.textAlign = 'left';
+    const texto = (document.getElementById('ytArteTitulo').value || '').trim();
+    if(texto){
+      const { tam, linhas } = ytArteMedirTitulo(ctx, texto);
+      ctx.font = ytArteFonteCss(YT_ARTE.titulo.peso, tam);
+      const passo = tam * YT_ARTE.titulo.razaoLinha;
+      const primeira = YT_ARTE.titulo.centroBase - (linhas.length - 1) * passo / 2;
+      linhas.forEach((l, i) => ctx.fillText(l, YT_ARTE.titulo.x, primeira + i * passo));
+    }
+
+    // informacoes
+    const pregador = (document.getElementById('ytArtePregador').value || '').trim();
+    if(pregador){
+      ctx.drawImage(icPreg, YT_ARTE.icones.pregador.x, YT_ARTE.icones.pregador.y);
+      ctx.font = ytArteFonteCss(YT_ARTE.pregador.peso, YT_ARTE.pregador.tam);
+      ctx.fillText(pregador, YT_ARTE.pregador.x, YT_ARTE.pregador.base);
+    }
+    if(document.getElementById('ytArteMostrarData').checked){
+      const data = (document.getElementById('ytData').value || '');
+      const hora = (document.getElementById('ytHora').value || '');
+      if(data){
+        const [a, m, d] = data.split('-');
+        ctx.drawImage(icData, YT_ARTE.icones.data.x, YT_ARTE.icones.data.y);
+        ctx.font = ytArteFonteCss(YT_ARTE.data.peso, YT_ARTE.data.tam);
+        ctx.fillText(`${d}.${m}.${a}`, YT_ARTE.data.x, YT_ARTE.data.base);
+      }
+      if(hora){
+        const h = String(parseInt(hora.split(':')[0], 10));
+        const min = hora.split(':')[1];
+        ctx.drawImage(icHora, YT_ARTE.icones.hora.x, YT_ARTE.icones.hora.y);
+        ctx.font = ytArteFonteCss(YT_ARTE.hora.peso, YT_ARTE.hora.tam);
+        ctx.fillText(min === '00' ? `${h}H` : `${h}H${min}`, YT_ARTE.hora.x, YT_ARTE.hora.base);
+      }
+    }
+
+    // foto do pregador
+    if(ytArteFoto){
+      const f = ytArteFoto;
+      // encaixa igual ao modelo: a pessoa ocupa de y=81 ate o pe da arte,
+      // com a borda direita da foto em x=1243 (medido no PSD)
+      const esc = ((YT_ARTE.foto.base - YT_ARTE.foto.topo) / f.height) * ytArteFotoAjuste.zoom;
+      const larg = f.width * esc, alt = f.height * esc;
+      const x = YT_ARTE.foto.direita - larg + ytArteFotoAjuste.x;
+      const y = YT_ARTE.foto.base - alt + ytArteFotoAjuste.y;
+      ctx.save();
+      ctx.shadowColor = 'rgba(0,0,0,.45)';
+      ctx.shadowBlur = 48;
+      ctx.shadowOffsetX = -14;
+      ctx.drawImage(f, x, y, larg, alt);
+      ctx.restore();
+    }
+
+    // brilho por cima (so no cinza) e depois o logo
+    if(brilho){
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.drawImage(brilho, 0, 0, YT_ARTE.largura, YT_ARTE.altura);
+      ctx.restore();
+    }
+    ctx.drawImage(topo, 0, 0, YT_ARTE.largura, YT_ARTE.altura);
+  }catch(e){
+    toast(e.message, 'erro');
+  }finally{
+    ytArteDesenhando = false;
+  }
+}
+
+/* ---- controles ---- */
+
+function ytArteTrocarCor(cor){
+  ytArteCor = cor;
+  document.querySelectorAll('#ytArteCores .pc-filtro').forEach(b => b.classList.toggle('on', b.dataset.cor === cor));
+  ytDesenharArte();
+}
+
+function ytArteDoFormulario(){
+  // puxa selo, titulo e pregador do que ja foi preenchido em cima
+  const v = document.getElementById('ytModelo').value;
+  const selo = v === 'sexta' ? 'Culto de Sexta' : (v === 'musical' ? 'Musical' : 'Culto de Sábado');
+  const el = id => document.getElementById(id);
+  if(!el('ytArteSelo').dataset.mexido) el('ytArteSelo').value = selo;
+  if(!el('ytArteTitulo').dataset.mexido){
+    el('ytArteTitulo').value = v === 'musical' ? (el('ytNome').value || '') : (el('ytTema').value || '');
+  }
+  if(!el('ytArtePregador').dataset.mexido) el('ytArtePregador').value = el('ytPregador').value || '';
+  if(!document.getElementById('ytArteCores').dataset.mexido) ytArteTrocarCor(v === 'segundo' ? 'cinza' : 'azul');
+  else ytDesenharArte();
+}
+
+function ytArteMexeu(ev){ ev.target.dataset.mexido = '1'; ytDesenharArte(); }
+
+async function ytArteUsarFoto(file){
+  const info = document.getElementById('ytArteFotoInfo');
+  info.textContent = 'Carregando a foto...';
+  try{
+    const dados = await new Promise((ok, er) => {
+      const r = new FileReader();
+      r.onload = () => ok(r.result);
+      r.onerror = () => er(new Error('Não consegui ler a foto.'));
+      r.readAsDataURL(file);
+    });
+    const img = await new Promise((ok, er) => {
+      const i = new Image();
+      i.onload = () => ok(i);
+      i.onerror = () => er(new Error('Arquivo de imagem inválido.'));
+      i.src = dados;
+    });
+    ytArteFoto = img;
+    ytArteFotoAjuste = { zoom: 1, x: 0, y: 0 };
+    ['ytArteZoom','ytArteX','ytArteY'].forEach((id, i) => { document.getElementById(id).value = i === 0 ? 100 : 0; });
+    const temFundo = !/\.png$/i.test(file.name) && !/image\/png/i.test(file.type);
+    info.innerHTML = escapar(file.name) + (temFundo ? ' · <b>essa foto parece ter fundo</b> — use o botão abaixo para tirar.' : ' · fundo transparente, pode usar assim.');
+    document.getElementById('ytArteBtnFundo').classList.remove('hidden');
+    ytDesenharArte();
+  }catch(e){
+    info.textContent = '';
+    toast(e.message, 'erro');
+  }
+}
+
+async function ytArteTirarFundo(){
+  const btn = document.getElementById('ytArteBtnFundo');
+  const info = document.getElementById('ytArteFotoInfo');
+  if(!ytArteFoto){ toast('Escolha a foto primeiro.', 'erro'); return; }
+  btn.disabled = true;
+  const antes = btn.textContent;
+  btn.textContent = 'Tirando o fundo...';
+  info.textContent = 'Na primeira vez isso baixa um programa de uns 40 MB e pode demorar alguns minutos. Nas próximas é rápido.';
+  try{
+    const mod = await import('https://cdn.jsdelivr.net/npm/@imgly/background-removal@1.5.8/+esm');
+    const remover = mod.removeBackground || mod.default;
+    const blob = await remover(ytArteFoto.src);
+    const url = URL.createObjectURL(blob);
+    const img = await new Promise((ok, er) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => er(new Error('Deu erro ao montar a foto sem fundo.')); i.src = url; });
+    ytArteFoto = img;
+    info.textContent = 'Fundo removido.';
+    btn.classList.add('hidden');
+    ytDesenharArte();
+  }catch(e){
+    info.textContent = '';
+    toast('Não consegui tirar o fundo aqui (' + e.message + '). Dá para subir a foto já recortada em PNG.', 'erro');
+  }finally{
+    btn.disabled = false;
+    btn.textContent = antes;
+  }
+}
+
+function ytArteAjustar(){
+  ytArteFotoAjuste = {
+    zoom: Number(document.getElementById('ytArteZoom').value) / 100,
+    x: Number(document.getElementById('ytArteX').value),
+    y: Number(document.getElementById('ytArteY').value),
+  };
+  ytDesenharArte();
+}
+
+function ytArteUsarComoCapa(){
+  const tela = document.getElementById('ytArteTela');
+  let dados = tela.toDataURL('image/jpeg', 0.92);
+  if(ytTamanhoBase64(dados) > 1.9 * 1024 * 1024) dados = tela.toDataURL('image/jpeg', 0.8);
+  ytThumbDados = dados;
+  const prev = document.getElementById('ytPrevia');
+  prev.src = dados;
+  prev.classList.remove('hidden');
+  document.getElementById('ytSoltaTexto').classList.add('hidden');
+  document.getElementById('ytPreviaInfo').textContent = 'Arte montada aqui · ' + Math.round(ytTamanhoBase64(dados)/1024) + ' KB';
+  toast('Arte escolhida como capa da live.', 'ok');
+  ytArteLado('pronta');
+}
+
+function ytArteBaixar(){
+  const tela = document.getElementById('ytArteTela');
+  const a = document.createElement('a');
+  const nome = (document.getElementById('ytArteTitulo').value || 'thumb').replace(/[^\wÀ-ÿ \-]/g, '').trim() || 'thumb';
+  a.download = nome + '.jpg';
+  a.href = tela.toDataURL('image/jpeg', 0.92);
+  a.click();
+}
+
+function ytArteLado(qual){
+  document.getElementById('ytArteBtnMontar').classList.toggle('on', qual === 'montar');
+  document.getElementById('ytArteBtnPronta').classList.toggle('on', qual === 'pronta');
+  document.getElementById('ytArtePainel').classList.toggle('hidden', qual !== 'montar');
+  document.getElementById('ytPainelPronta').classList.toggle('hidden', qual !== 'pronta');
+  if(qual === 'montar') ytArteDoFormulario();
 }
 
 /* ---------- lado 3: analise ---------- */
