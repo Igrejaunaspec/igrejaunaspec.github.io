@@ -2162,11 +2162,14 @@ body.lateral.menu-c3:not(.celular) .conta-lateral{padding-top:6px}
                       <span>Cima / baixo</span><input type="range" id="ytArteY" min="-300" max="300" value="0" oninput="ytArteAjustar()">
                       <span>Suavidade</span><input type="range" id="ytArteBordaForca" min="40" max="320" value="150" oninput="ytArteAjustar()">
                     </div>
-                    <label class="yt-chave" style="margin-top:8px;">
-                      <input type="checkbox" id="ytArteBorda" onchange="this.dataset.mexido='1';ytDesenharArte()">
-                      suavizar a borda direita da foto
-                    </label>
-                    <small class="hint">Quando o recorte encosta na borda, isso faz a foto sumir aos poucos no fundo em vez de terminar numa linha reta. Liga sozinho quando percebe que a foto foi cortada.</small>
+                    <label style="font-size:13px;font-weight:600;color:var(--muted);margin-top:10px;display:block;">Suavizar as bordas cortadas</label>
+                    <div class="pc-filtros" id="ytArteBordas">
+                      <button type="button" class="pc-filtro" data-lado="esq" onclick="ytArteLadoBorda(this)">esquerda</button>
+                      <button type="button" class="pc-filtro" data-lado="dir" onclick="ytArteLadoBorda(this)">direita</button>
+                      <button type="button" class="pc-filtro" data-lado="cima" onclick="ytArteLadoBorda(this)">cima</button>
+                      <button type="button" class="pc-filtro" data-lado="baixo" onclick="ytArteLadoBorda(this)">baixo</button>
+                    </div>
+                    <small class="hint">O lado marcado some aos poucos no fundo, em vez de terminar numa linha reta. O app marca sozinho os lados em que a foto chega cortada; é só clicar para ligar ou desligar.</small>
                   </div>
                 </div>
                 <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px;">
@@ -8832,27 +8835,34 @@ async function ytDesenharArte(){
       const larg = f.width * esc, alt = f.height * esc;
       const x = YT_ARTE.foto.direita - larg + ytArteFotoAjuste.x;
       const y = YT_ARTE.foto.base - alt + ytArteFotoAjuste.y;
-      const suavizar = document.getElementById('ytArteBorda').checked;
+      const lados = ytArteLadosLigados();
       const forca = Number(document.getElementById('ytArteBordaForca').value) || 150;
       ctx.save();
       ctx.shadowColor = 'rgba(0,0,0,.45)';
       ctx.shadowBlur = 48;
       ctx.shadowOffsetX = -14;
-      if(suavizar){
-        // desenha a foto num quadro separado e apaga a borda direita aos
-        // poucos, pra ela sumir no fundo em vez de terminar numa linha reta
+      if(lados.length){
+        // desenha a foto num quadro separado e vai apagando cada lado
+        // marcado, pra ela sumir no fundo em vez de terminar numa linha reta
         const q = document.createElement('canvas');
         q.width = YT_ARTE.largura; q.height = YT_ARTE.altura;
         const qc = q.getContext('2d');
         qc.drawImage(f, x, y, larg, alt);
-        const corte = Math.min(YT_ARTE.largura, x + larg);
-        const g = qc.createLinearGradient(corte - forca, 0, corte, 0);
-        g.addColorStop(0, 'rgba(0,0,0,0)');
-        g.addColorStop(0.55, 'rgba(0,0,0,.45)');
-        g.addColorStop(1, 'rgba(0,0,0,1)');
         qc.globalCompositeOperation = 'destination-out';
-        qc.fillStyle = g;
-        qc.fillRect(corte - forca, 0, forca + 2, YT_ARTE.altura);
+        const L = Math.max(0, x), R = Math.min(YT_ARTE.largura, x + larg);
+        const C = Math.max(0, y), B = Math.min(YT_ARTE.altura, y + alt);
+        const faixa = (x0, y0, x1, y1, retX, retY, retL, retA) => {
+          const g = qc.createLinearGradient(x0, y0, x1, y1);
+          g.addColorStop(0, 'rgba(0,0,0,0)');
+          g.addColorStop(0.55, 'rgba(0,0,0,.45)');
+          g.addColorStop(1, 'rgba(0,0,0,1)');
+          qc.fillStyle = g;
+          qc.fillRect(retX, retY, retL, retA);
+        };
+        if(lados.includes('dir'))   faixa(R - forca, 0, R, 0, R - forca, 0, forca + 2, YT_ARTE.altura);
+        if(lados.includes('esq'))   faixa(L + forca, 0, L, 0, L - 2, 0, forca + 2, YT_ARTE.altura);
+        if(lados.includes('baixo')) faixa(0, B - forca, 0, B, 0, B - forca, YT_ARTE.largura, forca + 2);
+        if(lados.includes('cima'))  faixa(0, C + forca, 0, C, 0, C - 2, YT_ARTE.largura, forca + 2);
         ctx.drawImage(q, 0, 0);
       } else {
         ctx.drawImage(f, x, y, larg, alt);
@@ -8917,8 +8927,7 @@ async function ytArteUsarFoto(file){
     });
     ytArteFoto = img;
     ytArteFotoAjuste = { zoom: 1, x: 0, y: 0 };
-    const chave = document.getElementById('ytArteBorda');
-    if(!chave.dataset.mexido) chave.checked = ytArteFotoCortada(img);
+    if(!document.getElementById('ytArteBordas').dataset.mexido) ytArteMarcarLados(ytArteLadosCortados(img));
     ['ytArteZoom','ytArteX','ytArteY'].forEach((id, i) => { document.getElementById(id).value = i === 0 ? 100 : 0; });
     const temFundo = !/\.png$/i.test(file.name) && !/image\/png/i.test(file.type);
     info.innerHTML = escapar(file.name) + (temFundo ? ' · <b>essa foto parece ter fundo</b> — use o botão abaixo para tirar.' : ' · fundo transparente, pode usar assim.');
@@ -8930,9 +8939,10 @@ async function ytArteUsarFoto(file){
   }
 }
 
-/* olha as ultimas colunas da foto: se tiver gente ali, o recorte foi
-   cortado na borda e a suavizacao ajuda */
-function ytArteFotoCortada(img){
+/* olha as quatro beiradas da foto: onde ainda tem gente encostada na
+   borda, o recorte foi cortado ali e a suavizacao ajuda */
+function ytArteLadosCortados(img){
+  const achados = [];
   try{
     const q = document.createElement('canvas');
     const larg = Math.min(img.width, 600);
@@ -8940,11 +8950,35 @@ function ytArteFotoCortada(img){
     q.width = larg; q.height = Math.max(1, Math.round(img.height * esc));
     const c = q.getContext('2d');
     c.drawImage(img, 0, 0, q.width, q.height);
-    const faixa = c.getImageData(q.width - 3, 0, 3, q.height).data;
-    let cheios = 0;
-    for(let i = 3; i < faixa.length; i += 4) if(faixa[i] > 30) cheios++;
-    return cheios > (q.height * 3) * 0.06;   // 6% da coluna com imagem
-  }catch(e){ return false; }
+    const cheio = (dados, total) => {
+      let n = 0;
+      for(let i = 3; i < dados.length; i += 4) if(dados[i] > 30) n++;
+      return n > total * 0.06;      // 6% da beirada com imagem
+    };
+    const L = 3;
+    if(cheio(c.getImageData(q.width - L, 0, L, q.height).data, q.height * L)) achados.push('dir');
+    if(cheio(c.getImageData(0, 0, L, q.height).data, q.height * L)) achados.push('esq');
+    if(cheio(c.getImageData(0, q.height - L, q.width, L).data, q.width * L)) achados.push('baixo');
+    if(cheio(c.getImageData(0, 0, q.width, L).data, q.width * L)) achados.push('cima');
+  }catch(e){}
+  return achados;
+}
+
+function ytArteLadosLigados(){
+  return Array.from(document.querySelectorAll('#ytArteBordas .pc-filtro.on')).map(b => b.dataset.lado);
+}
+
+function ytArteLadoBorda(botao){
+  botao.classList.toggle('on');
+  document.getElementById('ytArteBordas').dataset.mexido = '1';
+  ytDesenharArte();
+}
+
+function ytArteMarcarLados(lados){
+  document.querySelectorAll('#ytArteBordas .pc-filtro').forEach(b => {
+    // o pe da arte cortado e o normal do modelo: nao liga sozinho
+    b.classList.toggle('on', lados.includes(b.dataset.lado) && b.dataset.lado !== 'baixo');
+  });
 }
 
 async function ytArteTirarFundo(){
